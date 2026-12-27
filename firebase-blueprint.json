@@ -1,0 +1,145 @@
+{
+  "entities": {
+    "PlayerProfile": {
+      "title": "PlayerProfile",
+      "description": "Public multiplayer game stats for a signed-in SUPER! learner (no PII stored).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the player."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Short display nickname shown on challenge podiums."
+        },
+        "wins": {
+          "type": "integer",
+          "description": "Total challenge victories."
+        },
+        "matchesPlayed": {
+          "type": "integer",
+          "description": "Total completed challenge rooms."
+        },
+        "totalPoints": {
+          "type": "integer",
+          "description": "Cumulative challenge points earned."
+        },
+        "bestStreak": {
+          "type": "integer",
+          "description": "Highest consecutive correct answers in a challenge."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "wins",
+        "matchesPlayed",
+        "totalPoints",
+        "bestStreak",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChallengeRoom": {
+      "title": "ChallengeRoom",
+      "description": "Multiplayer German quiz challenge room joined via 6-character uppercase code.",
+      "type": "object",
+      "properties": {
+        "hostUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the room creator."
+        },
+        "hostName": {
+          "type": "string",
+          "description": "Display nickname of the host."
+        },
+        "title": {
+          "type": "string",
+          "description": "Short challenge room title."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["ARTICLE_RUSH", "MEANING_MATCH", "TRIVIA_GAP", "MIXED_BLITZ"],
+          "description": "Quiz challenge game mode."
+        },
+        "level": {
+          "type": "string",
+          "enum": ["A1", "A2", "B1", "B2", "C1", "C2"],
+          "description": "CEFR difficulty level."
+        },
+        "languageCode": {
+          "type": "string",
+          "enum": ["en", "ar"],
+          "description": "Prompt translation language code."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["WAITING", "ACTIVE", "CLOSED"],
+          "description": "Room lifecycle state. CLOSED is terminal."
+        },
+        "questionCount": {
+          "type": "integer",
+          "description": "Number of questions in the challenge (3 to 12)."
+        },
+        "questions": {
+          "type": "array",
+          "description": "Bounded list of native question maps shared by all players."
+        },
+        "playerUids": {
+          "type": "array",
+          "description": "Bounded list of up to 8 participating Firebase Auth UIDs."
+        },
+        "playerStates": {
+          "type": "object",
+          "description": "Map keyed by UID holding each player's live score, streak, progress, and completion state."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "hostUid",
+        "hostName",
+        "title",
+        "mode",
+        "level",
+        "languageCode",
+        "status",
+        "questionCount",
+        "questions",
+        "playerUids",
+        "playerStates",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/PlayerProfile" },
+      "description": "Owner-isolated multiplayer profile and aggregate stats."
+    },
+    "/challenge_rooms/{roomCode}": {
+      "schema": { "$ref": "#/entities/ChallengeRoom" },
+      "description": "Shareable multiplayer quiz challenge rooms keyed by 6-character code."
+    }
+  }
+}

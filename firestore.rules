@@ -1,0 +1,197 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Hardened Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidRoomCode(code) {
+      return code is string && code.size() == 6 && code.matches('^[A-Z0-9]{6}$');
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidPlayerProfile(data) {
+      return data.keys().hasAll(['userId', 'displayName', 'wins', 'matchesPlayed', 'totalPoints', 'bestStreak', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'displayName', 'wins', 'matchesPlayed', 'totalPoints', 'bestStreak', 'createdAt', 'updatedAt']) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+        data.wins is int && data.wins >= 0 && data.wins <= 100000 &&
+        data.matchesPlayed is int && data.matchesPlayed >= 0 && data.matchesPlayed <= 100000 &&
+        data.wins <= data.matchesPlayed &&
+        data.totalPoints is int && data.totalPoints >= 0 && data.totalPoints <= 100000000 &&
+        data.bestStreak is int && data.bestStreak >= 0 && data.bestStreak <= 1000 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPlayerEntry(entry, expectedUid) {
+      return entry is map &&
+        entry.keys().hasAll(['uid', 'displayName', 'score', 'correctCount', 'answeredCount', 'streak', 'bestStreak', 'completed']) &&
+        entry.keys().hasOnly(['uid', 'displayName', 'score', 'correctCount', 'answeredCount', 'streak', 'bestStreak', 'completed', 'finishedAt']) &&
+        entry.uid is string && entry.uid == expectedUid &&
+        entry.displayName is string && entry.displayName.size() >= 1 && entry.displayName.size() <= 60 &&
+        entry.score is int && entry.score >= 0 && entry.score <= 2500 &&
+        entry.correctCount is int && entry.correctCount >= 0 && entry.correctCount <= 12 &&
+        entry.answeredCount is int && entry.answeredCount >= 0 && entry.answeredCount <= 12 &&
+        entry.correctCount <= entry.answeredCount &&
+        entry.streak is int && entry.streak >= 0 && entry.streak <= 12 &&
+        entry.bestStreak is int && entry.bestStreak >= 0 && entry.bestStreak <= 12 &&
+        entry.streak <= entry.bestStreak &&
+        entry.completed is bool &&
+        (!('finishedAt' in entry) || entry.finishedAt == null || isValidTimestamp(entry.finishedAt));
+    }
+
+    function isValidChallengeRoom(data) {
+      return data.keys().hasAll([
+          'hostUid', 'hostName', 'title', 'mode', 'level', 'languageCode',
+          'status', 'questionCount', 'questions', 'playerUids', 'playerStates',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'hostUid', 'hostName', 'title', 'mode', 'level', 'languageCode',
+          'status', 'questionCount', 'questions', 'playerUids', 'playerStates',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.hostUid is string && data.hostUid.size() >= 1 && data.hostUid.size() <= 128 &&
+        data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 60 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+        data.mode in ['ARTICLE_RUSH', 'MEANING_MATCH', 'TRIVIA_GAP', 'MIXED_BLITZ'] &&
+        data.level in ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] &&
+        data.languageCode in ['en', 'ar'] &&
+        data.status in ['WAITING', 'ACTIVE', 'CLOSED'] &&
+        data.questionCount is int && data.questionCount >= 3 && data.questionCount <= 12 &&
+        data.questions is list && data.questions.size() == data.questionCount &&
+        data.questions[0] is map &&
+        data.questions[0].germanWord is string && data.questions[0].germanWord.size() <= 200 &&
+        data.questions[0].options is list && data.questions[0].options.size() >= 2 && data.questions[0].options.size() <= 4 &&
+        data.playerUids is list && data.playerUids.size() >= 1 && data.playerUids.size() <= 8 &&
+        data.playerUids[0] == data.hostUid &&
+        data.playerStates is map && data.playerStates.size() == data.playerUids.size() &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function roomImmutablesPreserved() {
+      return incoming().hostUid == existing().hostUid &&
+        incoming().hostName == existing().hostName &&
+        incoming().title == existing().title &&
+        incoming().mode == existing().mode &&
+        incoming().level == existing().level &&
+        incoming().languageCode == existing().languageCode &&
+        incoming().questionCount == existing().questionCount &&
+        incoming().questions == existing().questions &&
+        incoming().createdAt == existing().createdAt;
+    }
+
+    function isJoinRoomAction() {
+      return !(request.auth.uid in existing().playerUids) &&
+        existing().playerUids.size() < 8 &&
+        incoming().playerUids.size() == existing().playerUids.size() + 1 &&
+        incoming().playerUids.hasAll(existing().playerUids) &&
+        request.auth.uid in incoming().playerUids &&
+        incoming().playerStates.size() == existing().playerStates.size() + 1 &&
+        incoming().playerStates.diff(existing().playerStates).affectedKeys().hasOnly([request.auth.uid]) &&
+        isValidPlayerEntry(incoming().playerStates[request.auth.uid], request.auth.uid) &&
+        incoming().playerStates[request.auth.uid].score == 0 &&
+        incoming().playerStates[request.auth.uid].answeredCount == 0 &&
+        incoming().playerStates[request.auth.uid].completed == false &&
+        incoming().status == 'ACTIVE' &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['playerUids', 'playerStates', 'status', 'updatedAt']);
+    }
+
+    function isSubmitProgressAction() {
+      return (request.auth.uid in existing().playerUids) &&
+        incoming().playerUids == existing().playerUids &&
+        incoming().status == existing().status &&
+        incoming().playerStates.size() == existing().playerStates.size() &&
+        incoming().playerStates.diff(existing().playerStates).affectedKeys().hasOnly([request.auth.uid]) &&
+        isValidPlayerEntry(incoming().playerStates[request.auth.uid], request.auth.uid) &&
+        existing().playerStates[request.auth.uid].completed == false &&
+        incoming().playerStates[request.auth.uid].answeredCount >= existing().playerStates[request.auth.uid].answeredCount &&
+        incoming().playerStates[request.auth.uid].answeredCount <= existing().questionCount &&
+        incoming().playerStates[request.auth.uid].score >= existing().playerStates[request.auth.uid].score &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['playerStates', 'updatedAt']);
+    }
+
+    function isCloseRoomAction() {
+      return request.auth.uid == existing().hostUid &&
+        incoming().status == 'CLOSED' &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+    }
+
+    // --- Collection: /users/{userId} (Owner-only multiplayer stats, zero PII) ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+        isValidId(userId) &&
+        isValidPlayerProfile(incoming()) &&
+        request.auth.uid == userId &&
+        incoming().userId == request.auth.uid;
+
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        isValidPlayerProfile(incoming()) &&
+        request.auth.uid == userId &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'wins', 'matchesPlayed', 'totalPoints', 'bestStreak', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    // --- Collection: /challenge_rooms/{roomCode} (Multiplayer quiz rooms) ---
+    match /challenge_rooms/{roomCode} {
+      // Friends fetch by exact 6-char invite code to join; no PII is stored in room docs.
+      allow get: if isSignedIn() && isValidRoomCode(roomCode);
+      // List strictly enforces membership; client queries .whereArrayContains("playerUids", uid).
+      allow list: if isSignedIn() && request.auth.uid in existing().playerUids;
+
+      allow create: if isSignedIn() &&
+        isValidRoomCode(roomCode) &&
+        isValidChallengeRoom(incoming()) &&
+        incoming().hostUid == request.auth.uid &&
+        incoming().status == 'WAITING' &&
+        incoming().playerUids.size() == 1 &&
+        incoming().playerUids[0] == request.auth.uid &&
+        incoming().playerStates.size() == 1 &&
+        isValidPlayerEntry(incoming().playerStates[request.auth.uid], request.auth.uid) &&
+        incoming().playerStates[request.auth.uid].score == 0 &&
+        incoming().playerStates[request.auth.uid].answeredCount == 0 &&
+        incoming().playerStates[request.auth.uid].completed == false;
+
+      allow update: if isSignedIn() &&
+        isValidRoomCode(roomCode) &&
+        isValidChallengeRoom(incoming()) &&
+        existing().status != 'CLOSED' &&
+        roomImmutablesPreserved() &&
+        (isJoinRoomAction() || isSubmitProgressAction() || isCloseRoomAction());
+
+      allow delete: if isSignedIn() &&
+        isValidRoomCode(roomCode) &&
+        existing().hostUid == request.auth.uid;
+    }
+  }
+}

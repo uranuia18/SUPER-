@@ -1,0 +1,6 @@
+{
+  "name": "SUPER!",
+  "description": "Personal German study companion (A1–C2) that turns your course topics and notes into interactive lessons, exercises, and spaced-repetition reviews.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
