@@ -10,34 +10,56 @@ import kotlin.random.Random
 
 enum class ChallengeMode(
     val titleEn: String,
+    val titleFr: String,
     val titleAr: String,
     val descEn: String,
+    val descFr: String,
     val descAr: String
 ) {
     MIXED_BLITZ(
         titleEn = "Mixed Blitz",
+        titleFr = "Blitz Mixte",
         titleAr = "التحدي الشامل",
         descEn = "Articles, meanings & Germany trivia",
+        descFr = "Articles, sens & culture allemande",
         descAr = "أدوات ومعاني ومعلومات سريعة"
     ),
     ARTICLE_RUSH(
         titleEn = "Article Rush",
+        titleFr = "Course aux articles",
         titleAr = "سباق الأدوات",
         descEn = "der · die · das speed battle",
+        descFr = "Duel rapide der · die · das",
         descAr = "تحدي السرعة der · die · das"
     ),
     MEANING_MATCH(
         titleEn = "Meaning Match",
+        titleFr = "Sens des mots",
         titleAr = "توصيل المعاني",
         descEn = "German vocabulary showdown",
+        descFr = "Duel de vocabulaire allemand",
         descAr = "مواجهة المفردات الألمانية"
     ),
     TRIVIA_GAP(
         titleEn = "Trivia & Gaps",
+        titleFr = "Culture & Trous",
         titleAr = "معلومات وفراغات",
         descEn = "Grammar blanks & DACH facts",
+        descFr = "Grammaire à trous & faits sur l'Allemagne",
         descAr = "فراغات القواعد وثقافة ألمانيا"
     );
+
+    fun titleFor(language: AppLanguage): String = when (language) {
+        AppLanguage.ARABIC -> titleAr
+        AppLanguage.FRENCH -> titleFr
+        AppLanguage.ENGLISH -> titleEn
+    }
+
+    fun descFor(language: AppLanguage): String = when (language) {
+        AppLanguage.ARABIC -> descAr
+        AppLanguage.FRENCH -> descFr
+        AppLanguage.ENGLISH -> descEn
+    }
 
     companion object {
         fun fromRaw(raw: String?): ChallengeMode =
@@ -181,7 +203,13 @@ fun buildChallengeQuestions(
         .map { q ->
             val opts = q.options.take(4)
             ChallengeQuestion(
-                prompt = q.prompt.ifBlank { if (language == AppLanguage.ARABIC) "اختر الإجابة الصحيحة" else "Choose the best answer" },
+                prompt = q.prompt.ifBlank {
+                    when (language) {
+                        AppLanguage.ARABIC -> "اختر الإجابة الصحيحة"
+                        AppLanguage.FRENCH -> "Choisissez la bonne réponse"
+                        AppLanguage.ENGLISH -> "Choose the best answer"
+                    }
+                },
                 germanWord = q.germanWord.ifBlank { "Deutsch" },
                 options = opts,
                 correctIndex = q.correctIndex.coerceIn(0, opts.lastIndex).toLong(),

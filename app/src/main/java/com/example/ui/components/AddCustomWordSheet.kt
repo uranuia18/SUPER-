@@ -42,14 +42,22 @@ fun AddCustomWordSheet(
     onDismiss: () -> Unit,
     onSave: (VocabItem) -> Unit
 ) {
-    val isAr = LocalAppStrings.current.language == AppLanguage.ARABIC
+    val language = LocalAppStrings.current.language
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var article by remember { mutableStateOf<String?>("der") }
     var german by remember { mutableStateOf("") }
     var plural by remember { mutableStateOf("") }
     var translation by remember { mutableStateOf("") }
     var example by remember { mutableStateOf("") }
-    var partOfSpeech by remember { mutableStateOf(if (isAr) "اسم" else "noun") }
+    var partOfSpeech by remember {
+        mutableStateOf(
+            when (language) {
+                AppLanguage.ARABIC -> "اسم"
+                AppLanguage.FRENCH -> "nom"
+                AppLanguage.ENGLISH -> "noun"
+            }
+        )
+    }
 
     val articleOptions = listOf("der", "die", "das", null)
     val canSave = german.isNotBlank() && translation.isNotBlank()
@@ -67,7 +75,11 @@ fun AddCustomWordSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = if (isAr) "إضافة كلمة مخصصة" else "Add custom word",
+                text = when (language) {
+                    AppLanguage.ARABIC -> "إضافة كلمة مخصصة"
+                    AppLanguage.FRENCH -> "Ajouter un mot personnalisé"
+                    AppLanguage.ENGLISH -> "Add custom word"
+                },
                 style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.onSurface
             )
@@ -89,9 +101,17 @@ fun AddCustomWordSheet(
                             .clickable {
                                 article = opt
                                 partOfSpeech = if (opt == null) {
-                                    if (isAr) "كلمة" else "word"
+                                    when (language) {
+                                        AppLanguage.ARABIC -> "كلمة"
+                                        AppLanguage.FRENCH -> "mot"
+                                        AppLanguage.ENGLISH -> "word"
+                                    }
                                 } else {
-                                    if (isAr) "اسم" else "noun"
+                                    when (language) {
+                                        AppLanguage.ARABIC -> "اسم"
+                                        AppLanguage.FRENCH -> "nom"
+                                        AppLanguage.ENGLISH -> "noun"
+                                    }
                                 }
                             },
                         shape = RoundedCornerShape(12.dp),
@@ -106,7 +126,11 @@ fun AddCustomWordSheet(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = opt ?: (if (isAr) "بدون" else "None"),
+                                text = opt ?: when (language) {
+                                    AppLanguage.ARABIC -> "بدون"
+                                    AppLanguage.FRENCH -> "Aucun"
+                                    AppLanguage.ENGLISH -> "None"
+                                },
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                 color = if (selected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface
                             )
@@ -121,8 +145,24 @@ fun AddCustomWordSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("add_word_german_input"),
-                label = { Text(if (isAr) "الكلمة بالألمانية" else "German word") },
-                placeholder = { Text(if (isAr) "مثال: Bahnhof" else "e.g., Bahnhof") },
+                label = {
+                    Text(
+                        when (language) {
+                            AppLanguage.ARABIC -> "الكلمة بالألمانية"
+                            AppLanguage.FRENCH -> "Mot allemand"
+                            AppLanguage.ENGLISH -> "German word"
+                        }
+                    )
+                },
+                placeholder = {
+                    Text(
+                        when (language) {
+                            AppLanguage.ARABIC -> "مثال: Bahnhof"
+                            AppLanguage.FRENCH -> "ex. : Bahnhof"
+                            AppLanguage.ENGLISH -> "e.g., Bahnhof"
+                        }
+                    )
+                },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp)
             )
@@ -135,8 +175,24 @@ fun AddCustomWordSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("add_word_translation_input"),
-                label = { Text(if (isAr) "المعنى بالعربية" else "Translation") },
-                placeholder = { Text(if (isAr) "مثال: محطة قطار" else "e.g., train station") },
+                label = {
+                    Text(
+                        when (language) {
+                            AppLanguage.ARABIC -> "المعنى بالعربية"
+                            AppLanguage.FRENCH -> "Traduction"
+                            AppLanguage.ENGLISH -> "Translation"
+                        }
+                    )
+                },
+                placeholder = {
+                    Text(
+                        when (language) {
+                            AppLanguage.ARABIC -> "مثال: محطة قطار"
+                            AppLanguage.FRENCH -> "ex. : gare"
+                            AppLanguage.ENGLISH -> "e.g., train station"
+                        }
+                    )
+                },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp)
             )
@@ -146,7 +202,15 @@ fun AddCustomWordSheet(
                     value = plural,
                     onValueChange = { plural = it },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text(if (isAr) "الجمع (اختياري)" else "Plural (optional)") },
+                    label = {
+                        Text(
+                            when (language) {
+                                AppLanguage.ARABIC -> "الجمع (اختياري)"
+                                AppLanguage.FRENCH -> "Pluriel (facultatif)"
+                                AppLanguage.ENGLISH -> "Plural (optional)"
+                            }
+                        )
+                    },
                     placeholder = { Text("die Bahnhöfe") },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp)
@@ -157,7 +221,15 @@ fun AddCustomWordSheet(
                 value = example,
                 onValueChange = { example = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text(if (isAr) "جملة مثال (اختياري)" else "Example sentence (optional)") },
+                label = {
+                    Text(
+                        when (language) {
+                            AppLanguage.ARABIC -> "جملة مثال (اختياري)"
+                            AppLanguage.FRENCH -> "Phrase d'exemple (facultatif)"
+                            AppLanguage.ENGLISH -> "Example sentence (optional)"
+                        }
+                    )
+                },
                 placeholder = { Text("Der Zug fährt vom Bahnhof ab.") },
                 minLines = 2,
                 maxLines = 3,
@@ -185,7 +257,11 @@ fun AddCustomWordSheet(
                 shape = RoundedCornerShape(14.dp)
             ) {
                 Text(
-                    text = if (isAr) "حفظ في بطاقات المفردات" else "Save to Flashcards",
+                    text = when (language) {
+                        AppLanguage.ARABIC -> "حفظ في بطاقات المفردات"
+                        AppLanguage.FRENCH -> "Ajouter aux cartes mémo"
+                        AppLanguage.ENGLISH -> "Save to Flashcards"
+                    },
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
                 )
             }

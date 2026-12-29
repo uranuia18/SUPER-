@@ -17,10 +17,10 @@ object GeminiModelConfig {
     const val FALLBACK_MODEL = "gemini-4-hydrogen"
     val FALLBACK_THINKING_LEVEL = ThinkingLevel.LOW
 
-    const val PRIMARY_TIMEOUT_MS = 18_000L
-    const val FALLBACK_TIMEOUT_MS = 28_000L
+    const val PRIMARY_TIMEOUT_MS = 25_000L
+    const val FALLBACK_TIMEOUT_MS = 35_000L
 
     // Dedicated Gemini TTS model for AI sentence reader (no billing required per docs)
     const val TTS_MODEL = "gemini-3.1-flash-tts-preview"
-    const val TTS_TIMEOUT_MS = 20_000L
+    const val TTS_TIMEOUT_MS = 25_000L
 }

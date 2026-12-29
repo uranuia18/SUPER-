@@ -238,7 +238,11 @@ class ChallengeRepository(
             val uid = requireUserId()
             val cleanHost = safeName(hostName)
             val cleanTitle = title.trim().ifBlank {
-                if (language == AppLanguage.ARABIC) "تحدي $cleanHost" else "$cleanHost's Challenge"
+                when (language) {
+                    AppLanguage.ARABIC -> "تحدي $cleanHost"
+                    AppLanguage.FRENCH -> "Défi de $cleanHost"
+                    AppLanguage.ENGLISH -> "$cleanHost's Challenge"
+                }
             }.take(80)
             val boundedCount = questionCount.coerceIn(3, 12)
             val questions = buildChallengeQuestions(mode, language, boundedCount)

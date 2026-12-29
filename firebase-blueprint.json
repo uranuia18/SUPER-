@@ -80,7 +80,7 @@
         },
         "languageCode": {
           "type": "string",
-          "enum": ["en", "ar"],
+          "enum": ["en", "fr", "ar"],
           "description": "Prompt translation language code."
         },
         "status": {

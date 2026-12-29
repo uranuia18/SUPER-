@@ -148,10 +148,14 @@ class FriendsChallengeViewModel(
         _isPlayingActiveRoom.value = false
     }
 
-    fun updateNickname(name: String, isArabic: Boolean) {
+    fun updateNickname(name: String, language: AppLanguage) {
         val clean = name.trim().take(60)
         if (clean.isEmpty()) {
-            _actionError.value = if (isArabic) "اكتب اسماً مستعاراً أولاً." else "Please enter a nickname."
+            _actionError.value = when (language) {
+                AppLanguage.ARABIC -> "اكتب اسماً مستعاراً أولاً."
+                AppLanguage.FRENCH -> "Veuillez saisir un pseudo."
+                AppLanguage.ENGLISH -> "Please enter a nickname."
+            }
             return
         }
         viewModelScope.launch {
@@ -159,10 +163,14 @@ class FriendsChallengeViewModel(
             _actionError.value = null
             repository.updateDisplayName(currentUserId, clean)
                 .onSuccess {
-                    _actionNotice.value = if (isArabic) "تم تحديث الاسم." else "Nickname updated."
+                    _actionNotice.value = when (language) {
+                        AppLanguage.ARABIC -> "تم تحديث الاسم."
+                        AppLanguage.FRENCH -> "Pseudo mis à jour."
+                        AppLanguage.ENGLISH -> "Nickname updated."
+                    }
                 }
                 .onFailure { e ->
-                    _actionError.value = friendlyFirestoreMessage(e, isArabic)
+                    _actionError.value = friendlyFirestoreMessage(e, language)
                 }
             _actionLoading.value = false
         }
@@ -175,7 +183,6 @@ class FriendsChallengeViewModel(
         language: AppLanguage,
         questionCount: Int
     ) {
-        val isAr = language == AppLanguage.ARABIC
         viewModelScope.launch {
             _actionLoading.value = true
             _actionError.value = null
@@ -189,21 +196,25 @@ class FriendsChallengeViewModel(
             ).onSuccess { code ->
                 _isPlayingActiveRoom.value = false
                 _selectedRoomCode.value = code
-                _actionNotice.value = if (isAr) "تم إنشاء الغرفة: $code" else "Room created: $code"
+                _actionNotice.value = when (language) {
+                    AppLanguage.ARABIC -> "تم إنشاء الغرفة: $code"
+                    AppLanguage.FRENCH -> "Salon créé : $code"
+                    AppLanguage.ENGLISH -> "Room created: $code"
+                }
             }.onFailure { e ->
-                _actionError.value = friendlyFirestoreMessage(e, isAr)
+                _actionError.value = friendlyFirestoreMessage(e, language)
             }
             _actionLoading.value = false
         }
     }
 
-    fun joinChallenge(rawCode: String, isArabic: Boolean) {
+    fun joinChallenge(rawCode: String, language: AppLanguage) {
         val code = sanitizeRoomCode(rawCode)
         if (code.length != 6) {
-            _actionError.value = if (isArabic) {
-                "أدخل رمز الغرفة المكوّن من 6 أحرف أو أرقام."
-            } else {
-                "Enter a valid 6-character room code."
+            _actionError.value = when (language) {
+                AppLanguage.ARABIC -> "أدخل رمز الغرفة المكوّن من 6 أحرف أو أرقام."
+                AppLanguage.FRENCH -> "Saisissez un code de salon valide à 6 caractères."
+                AppLanguage.ENGLISH -> "Enter a valid 6-character room code."
             }
             return
         }
@@ -214,10 +225,14 @@ class FriendsChallengeViewModel(
                 .onSuccess { room ->
                     _isPlayingActiveRoom.value = false
                     _selectedRoomCode.value = room.id
-                    _actionNotice.value = if (isArabic) "تم الانضمام إلى الغرفة ${room.id}" else "Joined room ${room.id}"
+                    _actionNotice.value = when (language) {
+                        AppLanguage.ARABIC -> "تم الانضمام إلى الغرفة ${room.id}"
+                        AppLanguage.FRENCH -> "Salon ${room.id} rejoint"
+                        AppLanguage.ENGLISH -> "Joined room ${room.id}"
+                    }
                 }
                 .onFailure { e ->
-                    _actionError.value = friendlyFirestoreMessage(e, isArabic)
+                    _actionError.value = friendlyFirestoreMessage(e, language)
                 }
             _actionLoading.value = false
         }
@@ -231,7 +246,7 @@ class FriendsChallengeViewModel(
         streak: Long,
         bestStreak: Long,
         completed: Boolean,
-        isArabic: Boolean
+        language: AppLanguage
     ) {
         if (room.parsedStatus == ChallengeStatus.CLOSED) return
         viewModelScope.launch {
@@ -246,7 +261,7 @@ class FriendsChallengeViewModel(
                 completed = completed
             )
             result.onFailure { e ->
-                _actionError.value = friendlyFirestoreMessage(e, isArabic)
+                _actionError.value = friendlyFirestoreMessage(e, language)
             }
             if (completed && result.isSuccess && recordedCompletedRooms.add(room.id)) {
                 val otherBest = room.playerStates.values
@@ -264,21 +279,25 @@ class FriendsChallengeViewModel(
         }
     }
 
-    fun closeRoom(roomCode: String, isArabic: Boolean) {
+    fun closeRoom(roomCode: String, language: AppLanguage) {
         viewModelScope.launch {
             _actionLoading.value = true
             repository.closeRoom(roomCode)
                 .onSuccess {
-                    _actionNotice.value = if (isArabic) "تم إغلاق التحدي." else "Challenge closed."
+                    _actionNotice.value = when (language) {
+                        AppLanguage.ARABIC -> "تم إغلاق التحدي."
+                        AppLanguage.FRENCH -> "Défi fermé."
+                        AppLanguage.ENGLISH -> "Challenge closed."
+                    }
                 }
                 .onFailure { e ->
-                    _actionError.value = friendlyFirestoreMessage(e, isArabic)
+                    _actionError.value = friendlyFirestoreMessage(e, language)
                 }
             _actionLoading.value = false
         }
     }
 
-    fun deleteRoom(roomCode: String, isArabic: Boolean) {
+    fun deleteRoom(roomCode: String, language: AppLanguage) {
         viewModelScope.launch {
             _actionLoading.value = true
             repository.deleteRoom(roomCode)
@@ -287,10 +306,14 @@ class FriendsChallengeViewModel(
                         _selectedRoomCode.value = null
                         _isPlayingActiveRoom.value = false
                     }
-                    _actionNotice.value = if (isArabic) "تم حذف الغرفة." else "Room deleted."
+                    _actionNotice.value = when (language) {
+                        AppLanguage.ARABIC -> "تم حذف الغرفة."
+                        AppLanguage.FRENCH -> "Salon supprimé."
+                        AppLanguage.ENGLISH -> "Room deleted."
+                    }
                 }
                 .onFailure { e ->
-                    _actionError.value = friendlyFirestoreMessage(e, isArabic)
+                    _actionError.value = friendlyFirestoreMessage(e, language)
                 }
             _actionLoading.value = false
         }

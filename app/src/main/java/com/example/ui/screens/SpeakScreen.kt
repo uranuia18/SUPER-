@@ -298,7 +298,7 @@ fun SpeakScreen(
                                 )
                             ) {
                                 Text(
-                                    text = if (strings.language == AppLanguage.ARABIC) voice.labelAr else voice.labelEn,
+                                    text = voice.labelFor(strings.language),
                                     modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium

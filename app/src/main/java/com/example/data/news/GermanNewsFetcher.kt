@@ -60,19 +60,25 @@ object GermanNewsFetcher {
     private const val READ_TIMEOUT_MS = 12_000
     private const val MAX_ITEMS = 12
 
-    private data class FeedSource(val url: String, val sourceName: String, val categoryEn: String, val categoryAr: String)
+    private data class FeedSource(
+        val url: String,
+        val sourceName: String,
+        val categoryEn: String,
+        val categoryFr: String,
+        val categoryAr: String
+    )
 
     private fun feedForFocus(focusPrompt: String): FeedSource {
         val low = focusPrompt.lowercase()
         return when {
-            "world" in low || "ausland" in low || "العالم" in low ->
-                FeedSource("https://www.tagesschau.de/ausland/index~rss2.xml", "tagesschau.de", "World", "العالم")
+            "world" in low || "monde" in low || "ausland" in low || "العالم" in low ->
+                FeedSource("https://www.tagesschau.de/ausland/index~rss2.xml", "tagesschau.de", "World", "Monde", "العالم")
             "tech" in low || "science" in low || "wissen" in low || "تقنية" in low || "علوم" in low ->
-                FeedSource("https://www.tagesschau.de/wissen/index~rss2.xml", "tagesschau.de", "Science & Tech", "علوم وتقنية")
+                FeedSource("https://www.tagesschau.de/wissen/index~rss2.xml", "tagesschau.de", "Science & Tech", "Sciences & Tech", "علوم وتقنية")
             "sport" in low || "رياضة" in low ->
-                FeedSource("https://www.sportschau.de/index~atom.xml", "sportschau.de", "Sports", "الرياضة")
+                FeedSource("https://www.sportschau.de/index~atom.xml", "sportschau.de", "Sports", "Sports", "الرياضة")
             else ->
-                FeedSource("https://www.tagesschau.de/xml/rss2", "tagesschau.de", "Germany", "ألمانيا")
+                FeedSource("https://www.tagesschau.de/xml/rss2", "tagesschau.de", "Germany", "Allemagne", "ألمانيا")
         }
     }
 
@@ -82,7 +88,11 @@ object GermanNewsFetcher {
     ): Result<List<OriginalNewsItem>> = withContext(Dispatchers.IO) {
         runCatching {
             val primary = feedForFocus(focusPrompt)
-            val categoryLabel = if (appLanguage == AppLanguage.ARABIC) primary.categoryAr else primary.categoryEn
+            val categoryLabel = when (appLanguage) {
+                AppLanguage.ARABIC -> primary.categoryAr
+                AppLanguage.FRENCH -> primary.categoryFr
+                AppLanguage.ENGLISH -> primary.categoryEn
+            }
 
             val xml = fetchUrlText(primary.url)
             var items = parseFeed(xml, primary.sourceName, categoryLabel)
@@ -95,8 +105,11 @@ object GermanNewsFetcher {
 
             if (items.isEmpty()) {
                 throw IllegalStateException(
-                    if (appLanguage == AppLanguage.ARABIC) "لم نتمكن من قراءة أخبار اليوم حالياً. حاول مجدداً."
-                    else "Could not load original news right now. Please try again."
+                    when (appLanguage) {
+                        AppLanguage.ARABIC -> "لم نتمكن من قراءة أخبار اليوم حالياً. حاول مجدداً."
+                        AppLanguage.FRENCH -> "Impossible de charger les actualités originales pour le moment. Veuillez réessayer."
+                        AppLanguage.ENGLISH -> "Could not load original news right now. Please try again."
+                    }
                 )
             }
             items

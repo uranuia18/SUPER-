@@ -3,8 +3,14 @@ package com.example.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.ai.AiResponseCache
+import com.example.data.ai.AiTokenTracker
+import com.example.data.ai.AiUsageSnapshot
 import com.example.data.ai.FirebaseGermanAiRepository
 import com.example.data.ai.GermanAiRepository
+import com.example.data.ai.PersonalGeminiAiRepository
+import com.example.data.ai.PersonalGeminiKeyStore
+import com.example.data.ai.SwitchingGermanAiRepository
 import com.example.data.local.DeutschWerkDatabase
 import com.example.data.local.ExerciseAttemptEntity
 import com.example.data.local.LessonEntity
@@ -38,6 +44,7 @@ import com.example.data.repo.ExploreOfflineRepository
 import com.example.data.repo.SavedExploreArticle
 import com.example.data.repo.SavedTopicDeck
 import com.example.data.repo.StudyRepository
+import com.example.ui.components.PersonalKeyUiState
 import com.example.ui.components.WordLookupUiState
 import com.example.util.AiAudioPlayer
 import com.example.util.GermanAudioRecorder
@@ -130,13 +137,30 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val db = DeutschWerkDatabase.getInstance(application)
     private val studyRepo = StudyRepository(db.dao())
     private val exploreOfflineRepo = ExploreOfflineRepository(db.dao())
-    private val aiRepo: GermanAiRepository = FirebaseGermanAiRepository(application)
+    private val personalKeyStore = PersonalGeminiKeyStore(application)
+    private val aiTokenTracker = AiTokenTracker(application)
+    private val aiResponseCache = AiResponseCache(application)
+    private val firebaseAiRepo = FirebaseGermanAiRepository(application, aiTokenTracker)
+    private val personalAiRepo = PersonalGeminiAiRepository(application, personalKeyStore, aiTokenTracker)
+    private val aiRepo: GermanAiRepository = SwitchingGermanAiRepository(
+        keyStore = personalKeyStore,
+        firebaseRepo = firebaseAiRepo,
+        personalRepo = personalAiRepo,
+        cache = aiResponseCache,
+        tokenTracker = aiTokenTracker
+    )
     private val prefs = ThemePreferences(application)
     val tts = GermanTtsHelper(application)
     private val audioRecorder = GermanAudioRecorder(application)
     private val aiAudioPlayer = AiAudioPlayer()
 
     val isPlaceholderAiMode: Boolean = aiRepo.isPlaceholderMode
+
+    val aiUsageSnapshot: StateFlow<AiUsageSnapshot> = aiTokenTracker.snapshot
+    val personalKeyMasked: StateFlow<String?> = personalKeyStore.maskedKey
+    val personalKeyModel: StateFlow<String?> = personalKeyStore.preferredModel
+    private val _personalKeyUiState = MutableStateFlow<PersonalKeyUiState>(PersonalKeyUiState.Idle)
+    val personalKeyUiState: StateFlow<PersonalKeyUiState> = _personalKeyUiState.asStateFlow()
 
     val themeMode: StateFlow<ThemeMode> = prefs.themeMode
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ThemeMode.SYSTEM)
@@ -337,13 +361,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun fetchOriginalNews(focusPrompt: String) {
         val lang = appLanguage.value
-        val isAr = lang == AppLanguage.ARABIC
         originalNewsJob?.cancel()
         refreshNetworkStatus()
         if (!NetworkMonitor.isOnline(getApplication())) {
             _originalNewsState.value = OriginalNewsState.Error(
-                message = if (isAr) "أنت غير متصل بالإنترنت. يمكنك قراءة الأخبار المحفوظة أدناه بدون إنترنت."
-                else "You're offline. Saved original news articles remain readable below.",
+                message = when (lang) {
+                    AppLanguage.ARABIC -> "أنت غير متصل بالإنترنت. يمكنك قراءة الأخبار المحفوظة أدناه بدون إنترنت."
+                    AppLanguage.FRENCH -> "Vous êtes hors ligne. Les articles d'actualité enregistrés restent disponibles ci-dessous."
+                    AppLanguage.ENGLISH -> "You're offline. Saved original news articles remain readable below."
+                },
                 focusPrompt = focusPrompt
             )
             return
@@ -356,8 +382,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 },
                 onFailure = { e ->
                     _originalNewsState.value = OriginalNewsState.Error(
-                        message = e.localizedMessage ?: if (isAr) "تعذّر جلب الأخبار الأصلية. حاول مجدداً."
-                        else "Could not load original news. Please try again.",
+                        message = e.localizedMessage ?: when (lang) {
+                            AppLanguage.ARABIC -> "تعذّر جلب الأخبار الأصلية. حاول مجدداً."
+                            AppLanguage.FRENCH -> "Impossible de charger les actualités originales. Veuillez réessayer."
+                            AppLanguage.ENGLISH -> "Could not load original news. Please try again."
+                        },
                         focusPrompt = focusPrompt
                     )
                 }
@@ -374,7 +403,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun translateOriginalNews(germanText: String) {
         val lang = appLanguage.value
-        val isAr = lang == AppLanguage.ARABIC
         newsTranslateJob?.cancel()
         refreshNetworkStatus()
         newsTranslateJob = viewModelScope.launch {
@@ -385,8 +413,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 },
                 onFailure = { e ->
                     _newsTranslationState.value = NewsTranslationState.Error(
-                        e.localizedMessage ?: if (isAr) "تعذّرت الترجمة الآن."
-                        else "Translation unavailable right now."
+                        e.localizedMessage ?: when (lang) {
+                            AppLanguage.ARABIC -> "تعذّرت الترجمة الآن."
+                            AppLanguage.FRENCH -> "Traduction indisponible pour le moment."
+                            AppLanguage.ENGLISH -> "Translation unavailable right now."
+                        }
                     )
                 }
             )
@@ -409,7 +440,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val clean = word.trim().trim('-', '.', ',', '!', '?', ':', ';', '"', '„', '“')
         if (clean.length < 2) return
         val lang = appLanguage.value
-        val isAr = lang == AppLanguage.ARABIC
         wordLookupJob?.cancel()
 
         // Instant zero-quota hit against already saved offline vocabulary!
@@ -430,8 +460,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (!NetworkMonitor.isOnline(getApplication())) {
             _wordLookupState.value = WordLookupUiState.Error(
                 word = clean,
-                message = if (isAr) "أنت غير متصل بالإنترنت. الكلمة غير محفوظة محلياً بعد."
-                else "You're offline. This word isn't saved locally yet."
+                message = when (lang) {
+                    AppLanguage.ARABIC -> "أنت غير متصل بالإنترنت. الكلمة غير محفوظة محلياً بعد."
+                    AppLanguage.FRENCH -> "Vous êtes hors ligne. Ce mot n'est pas encore enregistré localement."
+                    AppLanguage.ENGLISH -> "You're offline. This word isn't saved locally yet."
+                }
             )
             return
         }
@@ -449,8 +482,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 onFailure = { e ->
                     _wordLookupState.value = WordLookupUiState.Error(
                         word = clean,
-                        message = e.localizedMessage ?: if (isAr) "تعذّر البحث عن المعنى."
-                        else "Could not look up word."
+                        message = e.localizedMessage ?: when (lang) {
+                            AppLanguage.ARABIC -> "تعذّر البحث عن المعنى."
+                            AppLanguage.FRENCH -> "Impossible de rechercher ce mot."
+                            AppLanguage.ENGLISH -> "Could not look up word."
+                        }
                     )
                 }
             )
@@ -488,11 +524,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setStudyReminder(enabled: Boolean, hour: Int) {
         val ctx = getApplication<Application>()
-        val isAr = appLanguage.value == AppLanguage.ARABIC
+        val lang = appLanguage.value
         viewModelScope.launch {
             prefs.setReminder(enabled, hour, 0)
             if (enabled) {
-                StudyReminderScheduler.scheduleDaily(ctx, hour, 0, isAr)
+                StudyReminderScheduler.scheduleDaily(ctx, hour, 0, lang.code)
             } else {
                 StudyReminderScheduler.cancel(ctx)
             }
@@ -513,7 +549,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun loadExploreArticle(section: ExploreSection, customTopic: String) {
         val lang = appLanguage.value
-        val isAr = lang == AppLanguage.ARABIC
         exploreArticleJob?.cancel()
         refreshNetworkStatus()
         if (!NetworkMonitor.isOnline(getApplication()) && section != ExploreSection.NEWS) {
@@ -538,8 +573,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 },
                 onFailure = { e ->
                     _exploreArticleState.value = ExploreArticleState.Error(
-                        e.localizedMessage ?: if (isAr) "تعذّر إنشاء المحتوى. يرجى المحاولة مجدداً."
-                        else "Could not load content. Please try again."
+                        e.localizedMessage ?: when (lang) {
+                            AppLanguage.ARABIC -> "تعذّر إنشاء المحتوى. يرجى المحاولة مجدداً."
+                            AppLanguage.FRENCH -> "Impossible de charger le contenu. Veuillez réessayer."
+                            AppLanguage.ENGLISH -> "Could not load content. Please try again."
+                        }
                     )
                 }
             )
@@ -564,7 +602,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun loadQuizGame(mode: QuizGameMode, preferOffline: Boolean = false) {
         val lang = appLanguage.value
-        val isAr = lang == AppLanguage.ARABIC
         quizGameJob?.cancel()
         refreshNetworkStatus()
         if (preferOffline || !NetworkMonitor.isOnline(getApplication())) {
@@ -590,8 +627,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     } else {
                         _quizGameState.value = QuizGameState.Error(
                             mode = mode,
-                            message = if (isAr) "تعذّر إنشاء اللعبة. يرجى المحاولة مجدداً."
-                            else "Could not generate quiz. Please try again."
+                            message = when (lang) {
+                                AppLanguage.ARABIC -> "تعذّر إنشاء اللعبة. يرجى المحاولة مجدداً."
+                                AppLanguage.FRENCH -> "Impossible de générer le quiz. Veuillez réessayer."
+                                AppLanguage.ENGLISH -> "Could not generate quiz. Please try again."
+                            }
                         )
                     }
                 }
@@ -613,7 +653,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val clean = topic.trim()
         if (clean.isEmpty()) return
         val lang = appLanguage.value
-        val isAr = lang == AppLanguage.ARABIC
         topicVocabJob?.cancel()
         refreshNetworkStatus()
         topicVocabJob = viewModelScope.launch {
@@ -632,8 +671,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 } else {
                     _topicVocabState.value = TopicVocabState.Error(
                         topicLabel = displayLabel,
-                        message = if (isAr) "أنت غير متصل بالإنترنت. اختر أحد المواضيع الجاهزة أعلاه للتعلّم بدون إنترنت."
-                        else "You're offline. Pick any built-in topic above or open a saved deck to study offline."
+                        message = when (lang) {
+                            AppLanguage.ARABIC -> "أنت غير متصل بالإنترنت. اختر أحد المواضيع الجاهزة أعلاه للتعلّم بدون إنترنت."
+                            AppLanguage.FRENCH -> "Vous êtes hors ligne. Choisissez un thème intégré ci-dessus ou une liste enregistrée."
+                            AppLanguage.ENGLISH -> "You're offline. Pick any built-in topic above or open a saved deck to study offline."
+                        }
                     )
                 }
                 return@launch
@@ -655,8 +697,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     } else {
                         _topicVocabState.value = TopicVocabState.Error(
                             topicLabel = displayLabel,
-                            message = e.localizedMessage ?: if (isAr) "تعذّر إنشاء المفردات. يرجى المحاولة مجدداً."
-                            else "Could not generate vocabulary. Please try again."
+                            message = e.localizedMessage ?: when (lang) {
+                                AppLanguage.ARABIC -> "تعذّر إنشاء المفردات. يرجى المحاولة مجدداً."
+                                AppLanguage.FRENCH -> "Impossible de générer le vocabulaire. Veuillez réessayer."
+                                AppLanguage.ENGLISH -> "Could not generate vocabulary. Please try again."
+                            }
                         )
                     }
                 }
@@ -726,9 +771,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun setLanguage(language: AppLanguage) {
+        viewModelScope.launch {
+            prefs.setAppLanguage(language)
+        }
+    }
+
     fun toggleLanguage() {
         viewModelScope.launch {
-            val next = if (appLanguage.value == AppLanguage.ARABIC) AppLanguage.ENGLISH else AppLanguage.ARABIC
+            val next = when (appLanguage.value) {
+                AppLanguage.ENGLISH -> AppLanguage.FRENCH
+                AppLanguage.FRENCH -> AppLanguage.ARABIC
+                AppLanguage.ARABIC -> AppLanguage.ENGLISH
+            }
             prefs.setAppLanguage(next)
         }
     }
@@ -736,11 +791,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun generateLesson() {
         val topic = _topicInput.value.trim()
         val lang = appLanguage.value
-        val isAr = lang == AppLanguage.ARABIC
         if (topic.isEmpty()) {
             _generationState.value = GenerationState.Error(
-                if (isAr) "يرجى كتابة الموضوع الذي درسته (مثلاً: حروف الجر Dativ)."
-                else "Please enter what you studied (e.g., Dativ prepositions)."
+                when (lang) {
+                    AppLanguage.ARABIC -> "يرجى كتابة الموضوع الذي درسته (مثلاً: حروف الجر Dativ)."
+                    AppLanguage.FRENCH -> "Veuillez indiquer ce que vous avez étudié (ex. : prépositions Dativ)."
+                    AppLanguage.ENGLISH -> "Please enter what you studied (e.g., Dativ prepositions)."
+                }
             )
             return
         }
@@ -748,7 +805,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         refreshNetworkStatus()
         generateJob = viewModelScope.launch {
             _generationState.value = GenerationState.Loading(
-                if (isAr) "جاري الاتصال بـ Gemini…" else "Connecting to Gemini…",
+                when (lang) {
+                    AppLanguage.ARABIC -> "جاري الاتصال بـ Gemini…"
+                    AppLanguage.FRENCH -> "Connexion à Gemini…"
+                    AppLanguage.ENGLISH -> "Connecting to Gemini…"
+                },
                 0.08f
             )
             val result = aiRepo.generateLesson(
@@ -770,8 +831,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 },
                 onFailure = { error ->
                     _generationState.value = GenerationState.Error(
-                        error.localizedMessage ?: if (isAr) "تعذّر إنشاء الدرس. يرجى المحاولة مجدداً."
-                        else "Could not generate lesson. Please try again."
+                        error.localizedMessage ?: when (lang) {
+                            AppLanguage.ARABIC -> "تعذّر إنشاء الدرس. يرجى المحاولة مجدداً."
+                            AppLanguage.FRENCH -> "Impossible de générer la leçon. Veuillez réessayer."
+                            AppLanguage.ENGLISH -> "Could not generate lesson. Please try again."
+                        }
                     )
                 }
             )
@@ -796,7 +860,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun simplifyCurrentLesson() {
         val content = activeLesson.value?.second ?: return
         val lang = appLanguage.value
-        val isAr = lang == AppLanguage.ARABIC
         viewModelScope.launch {
             _lessonActionState.value = _lessonActionState.value.copy(
                 isSimplifying = true,
@@ -812,7 +875,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 onFailure = { e ->
                     _lessonActionState.value = _lessonActionState.value.copy(
                         isSimplifying = false,
-                        errorMessage = e.localizedMessage ?: if (isAr) "تعذّر تبسيط الشرح." else "Could not simplify explanation."
+                        errorMessage = e.localizedMessage ?: when (lang) {
+                            AppLanguage.ARABIC -> "تعذّر تبسيط الشرح."
+                            AppLanguage.FRENCH -> "Impossible de simplifier l'explication."
+                            AppLanguage.ENGLISH -> "Could not simplify explanation."
+                        }
                     )
                 }
             )
@@ -826,7 +893,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun loadMoreExamples() {
         val (entity, content) = activeLesson.value ?: return
         val lang = appLanguage.value
-        val isAr = lang == AppLanguage.ARABIC
         viewModelScope.launch {
             _lessonActionState.value = _lessonActionState.value.copy(
                 isLoadingExamples = true,
@@ -839,14 +905,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     studyRepo.updateLessonContent(entity.id, updated)
                     _lessonActionState.value = _lessonActionState.value.copy(
                         isLoadingExamples = false,
-                        bannerMessage = if (isAr) "تمت إضافة ${extras.size} أمثلة جديدة (محفوظة دون إنترنت)."
-                        else "Added ${extras.size} more examples (saved offline)."
+                        bannerMessage = when (lang) {
+                            AppLanguage.ARABIC -> "تمت إضافة ${extras.size} أمثلة جديدة (محفوظة دون إنترنت)."
+                            AppLanguage.FRENCH -> "${extras.size} nouveaux exemples ajoutés (enregistrés hors ligne)."
+                            AppLanguage.ENGLISH -> "Added ${extras.size} more examples (saved offline)."
+                        }
                     )
                 },
                 onFailure = { e ->
                     _lessonActionState.value = _lessonActionState.value.copy(
                         isLoadingExamples = false,
-                        errorMessage = e.localizedMessage ?: if (isAr) "تعذّر تحميل أمثلة إضافية." else "Could not load more examples."
+                        errorMessage = e.localizedMessage ?: when (lang) {
+                            AppLanguage.ARABIC -> "تعذّر تحميل أمثلة إضافية."
+                            AppLanguage.FRENCH -> "Impossible de charger plus d'exemples."
+                            AppLanguage.ENGLISH -> "Could not load more examples."
+                        }
                     )
                 }
             )
@@ -856,7 +929,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun loadMoreExercises() {
         val (entity, content) = activeLesson.value ?: return
         val lang = appLanguage.value
-        val isAr = lang == AppLanguage.ARABIC
         viewModelScope.launch {
             _lessonActionState.value = _lessonActionState.value.copy(
                 isLoadingExercises = true,
@@ -869,14 +941,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     studyRepo.updateLessonContent(entity.id, updated)
                     _lessonActionState.value = _lessonActionState.value.copy(
                         isLoadingExercises = false,
-                        bannerMessage = if (isAr) "تمت إضافة ${extras.size} تمارين جديدة (محفوظة دون إنترنت)."
-                        else "Added ${extras.size} more exercises (saved offline)."
+                        bannerMessage = when (lang) {
+                            AppLanguage.ARABIC -> "تمت إضافة ${extras.size} تمارين جديدة (محفوظة دون إنترنت)."
+                            AppLanguage.FRENCH -> "${extras.size} nouveaux exercices ajoutés (enregistrés hors ligne)."
+                            AppLanguage.ENGLISH -> "Added ${extras.size} more exercises (saved offline)."
+                        }
                     )
                 },
                 onFailure = { e ->
                     _lessonActionState.value = _lessonActionState.value.copy(
                         isLoadingExercises = false,
-                        errorMessage = e.localizedMessage ?: if (isAr) "تعذّر تحميل تمارين إضافية." else "Could not load more exercises."
+                        errorMessage = e.localizedMessage ?: when (lang) {
+                            AppLanguage.ARABIC -> "تعذّر تحميل تمارين إضافية."
+                            AppLanguage.FRENCH -> "Impossible de charger plus d'exercices."
+                            AppLanguage.ENGLISH -> "Could not load more exercises."
+                        }
                     )
                 }
             )
@@ -893,7 +972,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun submitExerciseAnswer(exercise: Exercise, userAnswer: String) {
         val (entity, content) = activeLesson.value ?: return
         val lang = appLanguage.value
-        val isAr = lang == AppLanguage.ARABIC
         viewModelScope.launch {
             _lessonActionState.value = _lessonActionState.value.copy(
                 isEvaluatingId = exercise.id,
@@ -906,9 +984,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     ExerciseEvaluation(
                         isCorrect = isCorrect,
                         feedbackEn = if (isCorrect) {
-                            if (isAr) "صحيح! ${exercise.explanationEn}" else "Correct! ${exercise.explanationEn}"
+                            when (lang) {
+                                AppLanguage.ARABIC -> "صحيح! ${exercise.explanationEn}"
+                                AppLanguage.FRENCH -> "Correct ! ${exercise.explanationEn}"
+                                AppLanguage.ENGLISH -> "Correct! ${exercise.explanationEn}"
+                            }
                         } else {
-                            if (isAr) "ليس تماماً. ${exercise.explanationEn}" else "Not quite. ${exercise.explanationEn}"
+                            when (lang) {
+                                AppLanguage.ARABIC -> "ليس تماماً. ${exercise.explanationEn}"
+                                AppLanguage.FRENCH -> "Pas tout à fait. ${exercise.explanationEn}"
+                                AppLanguage.ENGLISH -> "Not quite. ${exercise.explanationEn}"
+                            }
                         },
                         feedbackDe = exercise.explanationDe,
                         suggestedVersion = exercise.correctAnswer,
@@ -922,10 +1008,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     ExerciseEvaluation(
                         isCorrect = isCorrect,
                         feedbackEn = if (isCorrect) {
-                            if (isAr) "ممتاز! ${exercise.explanationEn}" else "Spot on! ${exercise.explanationEn}"
+                            when (lang) {
+                                AppLanguage.ARABIC -> "ممتاز! ${exercise.explanationEn}"
+                                AppLanguage.FRENCH -> "Parfait ! ${exercise.explanationEn}"
+                                AppLanguage.ENGLISH -> "Spot on! ${exercise.explanationEn}"
+                            }
                         } else {
-                            if (isAr) "قريب جداً! الإجابة المتوقعة \"${exercise.correctAnswer}\". ${exercise.explanationEn}"
-                            else "Almost! Expected \"${exercise.correctAnswer}\". ${exercise.explanationEn}"
+                            when (lang) {
+                                AppLanguage.ARABIC -> "قريب جداً! الإجابة المتوقعة \"${exercise.correctAnswer}\". ${exercise.explanationEn}"
+                                AppLanguage.FRENCH -> "Presque ! Attendu : \"${exercise.correctAnswer}\". ${exercise.explanationEn}"
+                                AppLanguage.ENGLISH -> "Almost! Expected \"${exercise.correctAnswer}\". ${exercise.explanationEn}"
+                            }
                         },
                         feedbackDe = exercise.explanationDe,
                         suggestedVersion = exercise.correctAnswer,
@@ -937,8 +1030,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     aiRepo.evaluateOpenAnswer(content.level, exercise, userAnswer, appLanguage = lang).getOrElse {
                         ExerciseEvaluation(
                             isCorrect = false,
-                            feedbackEn = if (isAr) "خطأ في التقييم: ${it.localizedMessage ?: "حاول مرة أخرى."}"
-                            else "Evaluation error: ${it.localizedMessage ?: "Try again."}",
+                            feedbackEn = when (lang) {
+                                AppLanguage.ARABIC -> "خطأ في التقييم: ${it.localizedMessage ?: "حاول مرة أخرى."}"
+                                AppLanguage.FRENCH -> "Erreur d'évaluation : ${it.localizedMessage ?: "Réessayez."}"
+                                AppLanguage.ENGLISH -> "Evaluation error: ${it.localizedMessage ?: "Try again."}"
+                            },
                             feedbackDe = null,
                             suggestedVersion = exercise.correctAnswer,
                             isSampleEvaluation = true
@@ -956,7 +1052,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (trimmed.isEmpty()) return
         val (entity, content) = activeLesson.value ?: return
         val lang = appLanguage.value
-        val isAr = lang == AppLanguage.ARABIC
         viewModelScope.launch {
             _lessonActionState.value = _lessonActionState.value.copy(isSendingChat = true)
             studyRepo.addChatMessage(entity.id, isUser = true, content = trimmed, isSample = false)
@@ -969,8 +1064,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     studyRepo.addChatMessage(
                         entity.id,
                         isUser = false,
-                        content = if (isAr) "تعذّر الرد: ${e.localizedMessage ?: "يرجى المحاولة مجدداً."}"
-                        else "Could not respond: ${e.localizedMessage ?: "Please try again."}",
+                        content = when (lang) {
+                            AppLanguage.ARABIC -> "تعذّر الرد: ${e.localizedMessage ?: "يرجى المحاولة مجدداً."}"
+                            AppLanguage.FRENCH -> "Impossible de répondre : ${e.localizedMessage ?: "Veuillez réessayer."}"
+                            AppLanguage.ENGLISH -> "Could not respond: ${e.localizedMessage ?: "Please try again."}"
+                        },
                         isSample = true
                     )
                 }
@@ -985,13 +1083,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         onResult: (ExerciseEvaluation) -> Unit
     ) {
         val lang = appLanguage.value
-        val isAr = lang == AppLanguage.ARABIC
         viewModelScope.launch {
             val eval = if (card.exercise.type == ExerciseType.TRANSLATION || card.exercise.type == ExerciseType.SHORT_WRITING) {
                 aiRepo.evaluateOpenAnswer(card.level, card.exercise, userAnswer, appLanguage = lang).getOrElse {
                     ExerciseEvaluation(
                         false,
-                        if (isAr) "تعذّر التحقق من الإجابة." else "Could not check answer.",
+                        when (lang) {
+                            AppLanguage.ARABIC -> "تعذّر التحقق من الإجابة."
+                            AppLanguage.FRENCH -> "Impossible de vérifier la réponse."
+                            AppLanguage.ENGLISH -> "Could not check answer."
+                        },
                         null,
                         card.exercise.correctAnswer,
                         isSampleEvaluation = true
@@ -1004,9 +1105,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 ExerciseEvaluation(
                     isCorrect = ok,
                     feedbackEn = if (ok) {
-                        if (isAr) "صحيح! ${card.exercise.explanationEn}" else "Correct! ${card.exercise.explanationEn}"
+                        when (lang) {
+                            AppLanguage.ARABIC -> "صحيح! ${card.exercise.explanationEn}"
+                            AppLanguage.FRENCH -> "Correct ! ${card.exercise.explanationEn}"
+                            AppLanguage.ENGLISH -> "Correct! ${card.exercise.explanationEn}"
+                        }
                     } else {
-                        if (isAr) "ليس تماماً. ${card.exercise.explanationEn}" else "Not quite. ${card.exercise.explanationEn}"
+                        when (lang) {
+                            AppLanguage.ARABIC -> "ليس تماماً. ${card.exercise.explanationEn}"
+                            AppLanguage.FRENCH -> "Pas tout à fait. ${card.exercise.explanationEn}"
+                            AppLanguage.ENGLISH -> "Not quite. ${card.exercise.explanationEn}"
+                        }
                     },
                     feedbackDe = card.exercise.explanationDe,
                     suggestedVersion = card.exercise.correctAnswer,
@@ -1107,10 +1216,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         isLoading = false,
                         isPlaying = false,
                         activeText = null,
-                        errorMessage = e.localizedMessage ?: if (lang == AppLanguage.ARABIC) {
-                            "تعذّر تشغيل صوت الذكاء الاصطناعي."
-                        } else {
-                            "Could not generate AI voice."
+                        errorMessage = e.localizedMessage ?: when (lang) {
+                            AppLanguage.ARABIC -> "تعذّر تشغيل صوت الذكاء الاصطناعي."
+                            AppLanguage.FRENCH -> "Impossible de générer la voix IA."
+                            AppLanguage.ENGLISH -> "Could not generate AI voice."
                         }
                     )
                 }
@@ -1132,7 +1241,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun startRecording() {
         stopAiReading()
         tts.stop()
-        val isAr = appLanguage.value == AppLanguage.ARABIC
+        val lang = appLanguage.value
         val started = audioRecorder.startRecording()
         started.fold(
             onSuccess = {
@@ -1154,7 +1263,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             },
             onFailure = { e ->
                 _speakingEvalState.value = SpeakingEvalState.Error(
-                    e.localizedMessage ?: if (isAr) "تعذّر تشغيل الميكروفون." else "Could not start microphone."
+                    e.localizedMessage ?: when (lang) {
+                        AppLanguage.ARABIC -> "تعذّر تشغيل الميكروفون."
+                        AppLanguage.FRENCH -> "Impossible de démarrer le microphone."
+                        AppLanguage.ENGLISH -> "Could not start microphone."
+                    }
                 )
             }
         )
@@ -1171,7 +1284,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         recordingPollJob?.cancel()
         recordingPollJob = null
         val lang = appLanguage.value
-        val isAr = lang == AppLanguage.ARABIC
         val stopped = audioRecorder.stopAndReadBytes()
         stopped.fold(
             onSuccess = { (bytes, mime) ->
@@ -1196,7 +1308,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         },
                         onFailure = { e ->
                             _speakingEvalState.value = SpeakingEvalState.Error(
-                                e.localizedMessage ?: if (isAr) "تعذّر تحليل التسجيل." else "Could not analyze speech."
+                                e.localizedMessage ?: when (lang) {
+                                    AppLanguage.ARABIC -> "تعذّر تحليل التسجيل."
+                                    AppLanguage.FRENCH -> "Impossible d'analyser l'enregistrement."
+                                    AppLanguage.ENGLISH -> "Could not analyze speech."
+                                }
                             )
                         }
                     )
@@ -1204,7 +1320,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             },
             onFailure = { e ->
                 _speakingEvalState.value = SpeakingEvalState.Error(
-                    e.localizedMessage ?: if (isAr) "التسجيل قصير جداً. حاول مجدداً." else "Recording was too short. Please try again."
+                    e.localizedMessage ?: when (lang) {
+                        AppLanguage.ARABIC -> "التسجيل قصير جداً. حاول مجدداً."
+                        AppLanguage.FRENCH -> "L'enregistrement est trop court. Veuillez réessayer."
+                        AppLanguage.ENGLISH -> "Recording was too short. Please try again."
+                    }
                 )
             }
         )
@@ -1219,6 +1339,62 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             .lowercase()
             .replace(Regex("[.,!?;:\"'„“]+"), "")
             .replace(Regex("\\s+"), " ")
+
+    fun resetPersonalKeyFeedback() {
+        _personalKeyUiState.value = PersonalKeyUiState.Idle
+    }
+
+    fun saveAndValidatePersonalKey(rawKey: String) {
+        val clean = rawKey.trim()
+        val lang = appLanguage.value
+        if (clean.isEmpty()) {
+            _personalKeyUiState.value = PersonalKeyUiState.Error(
+                when (lang) {
+                    AppLanguage.ARABIC -> "أدخل مفتاح Gemini أولاً."
+                    AppLanguage.FRENCH -> "Saisissez d'abord votre clé Gemini."
+                    AppLanguage.ENGLISH -> "Enter a Gemini API key first."
+                }
+            )
+            return
+        }
+        viewModelScope.launch {
+            _personalKeyUiState.value = PersonalKeyUiState.Validating
+            val result = personalAiRepo.validateKey(clean, lang)
+            result.fold(
+                onSuccess = { selectedModel ->
+                    personalKeyStore.saveKey(clean, selectedModel)
+                    _personalKeyUiState.value = PersonalKeyUiState.Success(
+                        when (lang) {
+                            AppLanguage.ARABIC -> "تم التحقق وحفظ مفتاحك ($selectedModel)."
+                            AppLanguage.FRENCH -> "Clé vérifiée et enregistrée ($selectedModel)."
+                            AppLanguage.ENGLISH -> "Key verified and saved ($selectedModel)."
+                        }
+                    )
+                },
+                onFailure = { error ->
+                    _personalKeyUiState.value = PersonalKeyUiState.Error(
+                        error.message ?: when (lang) {
+                            AppLanguage.ARABIC -> "تعذر التحقق من المفتاح."
+                            AppLanguage.FRENCH -> "Impossible de vérifier la clé."
+                            AppLanguage.ENGLISH -> "Could not verify your API key."
+                        }
+                    )
+                }
+            )
+        }
+    }
+
+    fun clearPersonalKey() {
+        val lang = appLanguage.value
+        personalKeyStore.clearKey()
+        _personalKeyUiState.value = PersonalKeyUiState.Success(
+            when (lang) {
+                AppLanguage.ARABIC -> "تمت الإزالة. يستخدم التطبيق الآن Gemini الافتراضي."
+                AppLanguage.FRENCH -> "Clé retirée. L'application utilise Gemini par défaut."
+                AppLanguage.ENGLISH -> "Key removed. Now using the default shared Gemini."
+            }
+        )
+    }
 
     override fun onCleared() {
         super.onCleared()

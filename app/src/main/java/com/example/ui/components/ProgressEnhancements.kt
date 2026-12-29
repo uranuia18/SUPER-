@@ -70,7 +70,7 @@ fun DailyGoalAndReminderCard(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val isAr = LocalAppStrings.current.language == AppLanguage.ARABIC
+    val language = LocalAppStrings.current.language
     var permissionDeniedHint by remember { mutableStateOf(false) }
 
     val notificationLauncher = rememberLauncherForActivityResult(
@@ -164,7 +164,11 @@ fun DailyGoalAndReminderCard(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = if (isAr) "الهدف اليومي" else "Daily Study Goal",
+                            text = when (language) {
+                                AppLanguage.ARABIC -> "الهدف اليومي"
+                                AppLanguage.FRENCH -> "Objectif quotidien"
+                                AppLanguage.ENGLISH -> "Daily Study Goal"
+                            },
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -179,10 +183,18 @@ fun DailyGoalAndReminderCard(
                     }
                     Text(
                         text = if (goalHit) {
-                            if (isAr) "ممتاز! أنجزت هدفك اليوم." else "Goal reached! Great consistency today."
+                            when (language) {
+                                AppLanguage.ARABIC -> "ممتاز! أنجزت هدفك اليوم."
+                                AppLanguage.FRENCH -> "Objectif atteint ! Bravo pour votre régularité."
+                                AppLanguage.ENGLISH -> "Goal reached! Great consistency today."
+                            }
                         } else {
-                            if (isAr) "تبقّى ${safeTarget - todayActions} أنشطة لإكمال هدفك."
-                            else "${safeTarget - todayActions} more action${if (safeTarget - todayActions == 1) "" else "s"} to complete today's goal."
+                            val remaining = safeTarget - todayActions
+                            when (language) {
+                                AppLanguage.ARABIC -> "تبقّى $remaining أنشطة لإكمال هدفك."
+                                AppLanguage.FRENCH -> "Encore $remaining activité${if (remaining == 1) "" else "s"} pour atteindre votre objectif."
+                                AppLanguage.ENGLISH -> "$remaining more action${if (remaining == 1) "" else "s"} to complete today's goal."
+                            }
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -197,7 +209,11 @@ fun DailyGoalAndReminderCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (isAr) "الهدف:" else "Target:",
+                    text = when (language) {
+                        AppLanguage.ARABIC -> "الهدف:"
+                        AppLanguage.FRENCH -> "Objectif :"
+                        AppLanguage.ENGLISH -> "Target:"
+                    },
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -261,17 +277,27 @@ fun DailyGoalAndReminderCard(
                             )
                             Column {
                                 Text(
-                                    text = if (isAr) "تذكير يومي" else "Daily reminder",
+                                    text = when (language) {
+                                        AppLanguage.ARABIC -> "تذكير يومي"
+                                        AppLanguage.FRENCH -> "Rappel quotidien"
+                                        AppLanguage.ENGLISH -> "Daily reminder"
+                                    },
                                     style = MaterialTheme.typography.titleSmall,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
                                     text = if (reminderEnabled) {
-                                        if (isAr) "كل يوم الساعة %02d:00".format(reminderHour)
-                                        else "Every day at %02d:00".format(reminderHour)
+                                        when (language) {
+                                            AppLanguage.ARABIC -> "كل يوم الساعة %02d:00".format(reminderHour)
+                                            AppLanguage.FRENCH -> "Tous les jours à %02d:00".format(reminderHour)
+                                            AppLanguage.ENGLISH -> "Every day at %02d:00".format(reminderHour)
+                                        }
                                     } else {
-                                        if (isAr) "إشعار محلي للحفاظ على سلسلتك"
-                                        else "Local nudge to keep your streak"
+                                        when (language) {
+                                            AppLanguage.ARABIC -> "إشعار محلي للحفاظ على سلسلتك"
+                                            AppLanguage.FRENCH -> "Rappel local pour garder votre série"
+                                            AppLanguage.ENGLISH -> "Local nudge to keep your streak"
+                                        }
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -339,8 +365,11 @@ fun DailyGoalAndReminderCard(
 
                     if (permissionDeniedHint) {
                         Text(
-                            text = if (isAr) "يرجى السماح بالإشعارات من إعدادات الجهاز لتفعيل التذكير اليومي."
-                            else "Please enable notification permission in device settings to receive daily reminders.",
+                            text = when (language) {
+                                AppLanguage.ARABIC -> "يرجى السماح بالإشعارات من إعدادات الجهاز لتفعيل التذكير اليومي."
+                                AppLanguage.FRENCH -> "Veuillez autoriser les notifications dans les paramètres de l'appareil."
+                                AppLanguage.ENGLISH -> "Please enable notification permission in device settings to receive daily reminders."
+                            },
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.error
                         )
@@ -356,7 +385,7 @@ fun PronunciationTrendsCard(
     stats: PronunciationTrendSnapshot,
     modifier: Modifier = Modifier
 ) {
-    val isAr = LocalAppStrings.current.language == AppLanguage.ARABIC
+    val language = LocalAppStrings.current.language
     val accColor = MaterialTheme.colorScheme.primary
     val intColor = MaterialTheme.colorScheme.secondary
     val gridColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
@@ -382,7 +411,11 @@ fun PronunciationTrendsCard(
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
-                    text = if (isAr) "تقدّم النطق والنبرة" else "Pronunciation Trends",
+                    text = when (language) {
+                        AppLanguage.ARABIC -> "تقدّم النطق والنبرة"
+                        AppLanguage.FRENCH -> "Tendances de prononciation"
+                        AppLanguage.ENGLISH -> "Pronunciation Trends"
+                    },
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -390,8 +423,11 @@ fun PronunciationTrendsCard(
 
             if (stats.totalRecordings == 0) {
                 Text(
-                    text = if (isAr) "سجّل صوتك في تبويب \"تحدّث\" ليظهر هنا تطوّر الدقة والنبرة بمرور الوقت."
-                    else "Record sentences in the Speak tab to track your accuracy and intonation trends over time.",
+                    text = when (language) {
+                        AppLanguage.ARABIC -> "سجّل صوتك في تبويب \"تحدّث\" ليظهر هنا تطوّر الدقة والنبرة بمرور الوقت."
+                        AppLanguage.FRENCH -> "Enregistrez des phrases dans l'onglet Parler pour suivre votre précision et votre intonation."
+                        AppLanguage.ENGLISH -> "Record sentences in the Speak tab to track your accuracy and intonation trends over time."
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -402,19 +438,31 @@ fun PronunciationTrendsCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     TrendKpiPill(
-                        label = if (isAr) "التسجيلات" else "Sessions",
+                        label = when (language) {
+                            AppLanguage.ARABIC -> "التسجيلات"
+                            AppLanguage.FRENCH -> "Sessions"
+                            AppLanguage.ENGLISH -> "Sessions"
+                        },
                         value = "${stats.totalRecordings}",
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.weight(1f)
                     )
                     TrendKpiPill(
-                        label = if (isAr) "متوسط الدقة" else "Accuracy",
+                        label = when (language) {
+                            AppLanguage.ARABIC -> "متوسط الدقة"
+                            AppLanguage.FRENCH -> "Précision"
+                            AppLanguage.ENGLISH -> "Accuracy"
+                        },
                         value = stats.averageAccuracy?.let { "$it%" } ?: "—",
                         color = accColor,
                         modifier = Modifier.weight(1f)
                     )
                     TrendKpiPill(
-                        label = if (isAr) "متوسط النبرة" else "Intonation",
+                        label = when (language) {
+                            AppLanguage.ARABIC -> "متوسط النبرة"
+                            AppLanguage.FRENCH -> "Intonation"
+                            AppLanguage.ENGLISH -> "Intonation"
+                        },
                         value = stats.averageIntonation?.let { "$it%" } ?: "—",
                         color = intColor,
                         modifier = Modifier.weight(1f)
@@ -467,8 +515,22 @@ fun PronunciationTrendsCard(
                     }
 
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        LegendDot(label = if (isAr) "الدقة" else "Accuracy", color = accColor)
-                        LegendDot(label = if (isAr) "النبرة" else "Intonation", color = intColor)
+                        LegendDot(
+                            label = when (language) {
+                                AppLanguage.ARABIC -> "الدقة"
+                                AppLanguage.FRENCH -> "Précision"
+                                AppLanguage.ENGLISH -> "Accuracy"
+                            },
+                            color = accColor
+                        )
+                        LegendDot(
+                            label = when (language) {
+                                AppLanguage.ARABIC -> "النبرة"
+                                AppLanguage.FRENCH -> "Intonation"
+                                AppLanguage.ENGLISH -> "Intonation"
+                            },
+                            color = intColor
+                        )
                     }
                 }
 

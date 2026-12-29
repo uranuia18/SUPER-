@@ -93,7 +93,11 @@ fun WordLookupBottomSheet(
                     ) {
                         CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.5.dp)
                         Text(
-                            text = if (isAr) "جاري البحث عن المعنى…" else "Looking up meaning…",
+                            text = when (appLanguage) {
+                                AppLanguage.ARABIC -> "جاري البحث عن المعنى…"
+                                AppLanguage.FRENCH -> "Recherche de la traduction…"
+                                AppLanguage.ENGLISH -> "Looking up meaning…"
+                            },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -104,7 +108,13 @@ fun WordLookupBottomSheet(
                     ) {
                         Icon(Icons.Rounded.VolumeUp, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text(if (isAr) "استمع" else "Listen")
+                        Text(
+                            when (appLanguage) {
+                                AppLanguage.ARABIC -> "استمع"
+                                AppLanguage.FRENCH -> "Écouter"
+                                AppLanguage.ENGLISH -> "Listen"
+                            }
+                        )
                     }
                 }
 
@@ -135,7 +145,13 @@ fun WordLookupBottomSheet(
                         ) {
                             Icon(Icons.Rounded.VolumeUp, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text(if (isAr) "استمع" else "Listen")
+                            Text(
+                                when (appLanguage) {
+                                    AppLanguage.ARABIC -> "استمع"
+                                    AppLanguage.FRENCH -> "Écouter"
+                                    AppLanguage.ENGLISH -> "Listen"
+                                }
+                            )
                         }
                         OutlinedButton(
                             onClick = { onPracticeSpeaking(state.word) },
@@ -143,7 +159,13 @@ fun WordLookupBottomSheet(
                         ) {
                             Icon(Icons.Rounded.Mic, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text(if (isAr) "تدرّب" else "Speak")
+                            Text(
+                                when (appLanguage) {
+                                    AppLanguage.ARABIC -> "تدرّب"
+                                    AppLanguage.FRENCH -> "Parler"
+                                    AppLanguage.ENGLISH -> "Speak"
+                                }
+                            )
                         }
                     }
                 }
@@ -191,7 +213,11 @@ fun WordLookupBottomSheet(
                         ) {
                             Text(
                                 text = if (state.isFromOfflineCache) {
-                                    if (isAr) "محفوظ" else "Offline"
+                                    when (appLanguage) {
+                                        AppLanguage.ARABIC -> "محفوظ"
+                                        AppLanguage.FRENCH -> "Hors ligne"
+                                        AppLanguage.ENGLISH -> "Offline"
+                                    }
                                 } else v.partOfSpeech,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
@@ -203,7 +229,13 @@ fun WordLookupBottomSheet(
                     if (!v.plural.isNullOrBlank()) {
                         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                             Text(
-                                text = "${if (isAr) "الجمع" else "Plural"}: ${v.plural}",
+                                text = "${
+                                    when (appLanguage) {
+                                        AppLanguage.ARABIC -> "الجمع"
+                                        AppLanguage.FRENCH -> "Pluriel"
+                                        AppLanguage.ENGLISH -> "Plural"
+                                    }
+                                }: ${v.plural}",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -238,7 +270,11 @@ fun WordLookupBottomSheet(
                                 }
                                 SpeakerButton(
                                     onClick = { onSpeak(v.exampleSentence, false) },
-                                    contentDescription = if (isAr) "استمع" else "Listen"
+                                    contentDescription = when (appLanguage) {
+                                        AppLanguage.ARABIC -> "استمع"
+                                        AppLanguage.FRENCH -> "Écouter"
+                                        AppLanguage.ENGLISH -> "Listen"
+                                    }
                                 )
                             }
                         }
@@ -256,7 +292,13 @@ fun WordLookupBottomSheet(
                         ) {
                             Icon(Icons.Rounded.VolumeUp, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(5.dp))
-                            Text(if (isAr) "استمع" else "Listen")
+                            Text(
+                                when (appLanguage) {
+                                    AppLanguage.ARABIC -> "استمع"
+                                    AppLanguage.FRENCH -> "Écouter"
+                                    AppLanguage.ENGLISH -> "Listen"
+                                }
+                            )
                         }
                         OutlinedButton(
                             onClick = { onSpeak(fullSpeak, true) },
@@ -265,7 +307,13 @@ fun WordLookupBottomSheet(
                         ) {
                             Icon(Icons.Rounded.SlowMotionVideo, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(5.dp))
-                            Text(if (isAr) "ببطء" else "Slow")
+                            Text(
+                                when (appLanguage) {
+                                    AppLanguage.ARABIC -> "ببطء"
+                                    AppLanguage.FRENCH -> "Lent"
+                                    AppLanguage.ENGLISH -> "Slow"
+                                }
+                            )
                         }
                         OutlinedButton(
                             onClick = {
@@ -277,7 +325,13 @@ fun WordLookupBottomSheet(
                         ) {
                             Icon(Icons.Rounded.Mic, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(5.dp))
-                            Text(if (isAr) "تحدّث" else "Speak")
+                            Text(
+                                when (appLanguage) {
+                                    AppLanguage.ARABIC -> "تحدّث"
+                                    AppLanguage.FRENCH -> "Parler"
+                                    AppLanguage.ENGLISH -> "Speak"
+                                }
+                            )
                         }
                     }
 
@@ -311,9 +365,17 @@ fun WordLookupBottomSheet(
                         Spacer(Modifier.width(8.dp))
                         Text(
                             text = if (isSaved) {
-                                if (isAr) "محفوظ في بطاقات المفردات ✓" else "Saved to Flashcards"
+                                when (appLanguage) {
+                                    AppLanguage.ARABIC -> "محفوظ في بطاقات المفردات ✓"
+                                    AppLanguage.FRENCH -> "Enregistré dans les cartes ✓"
+                                    AppLanguage.ENGLISH -> "Saved to Flashcards"
+                                }
                             } else {
-                                if (isAr) "احفظ في بطاقات المفردات" else "Save to Flashcards"
+                                when (appLanguage) {
+                                    AppLanguage.ARABIC -> "احفظ في بطاقات المفردات"
+                                    AppLanguage.FRENCH -> "Ajouter aux cartes mémo"
+                                    AppLanguage.ENGLISH -> "Save to Flashcards"
+                                }
                             },
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
                         )

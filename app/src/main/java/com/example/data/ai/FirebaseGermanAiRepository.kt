@@ -76,7 +76,8 @@ private val TRANSIENT_PHRASES = listOf(
  * (`gemini-3.5-flash-lite` with MINIMAL thinking) so full lessons generate in seconds.
  */
 class FirebaseGermanAiRepository(
-    private val context: Context
+    private val context: Context,
+    private val tokenTracker: AiTokenTracker? = null
 ) : GermanAiRepository {
 
     override val isPlaceholderMode: Boolean = false
@@ -216,25 +217,24 @@ class FirebaseGermanAiRepository(
 
     private val tutorSystemInstruction = content {
         text(
-            "You are a concise, expert German tutor (CEFR A1-C2). " +
-                "Always use accurate ä, ö, ü, ß and noun capitalization. " +
-                "Keep explanations crisp and clear (no filler)."
+            "Expert German tutor (CEFR A1-C2). Exact ä/ö/ü/ß, noun capitalization, verified der/die/das. " +
+                "Answer directly with zero filler, greetings, or repetition."
         )
     }
 
     // Lazily created models paired with their valid thinking levels
     private val primaryCoreModel by lazy {
-        createJsonModel(GeminiModelConfig.PRIMARY_MODEL, GeminiModelConfig.PRIMARY_THINKING_LEVEL, coreLessonSchema, 4096)
+        createJsonModel(GeminiModelConfig.PRIMARY_MODEL, GeminiModelConfig.PRIMARY_THINKING_LEVEL, coreLessonSchema, 8192)
     }
     private val fallbackCoreModel by lazy {
-        createJsonModel(GeminiModelConfig.FALLBACK_MODEL, GeminiModelConfig.FALLBACK_THINKING_LEVEL, coreLessonSchema, 4096)
+        createJsonModel(GeminiModelConfig.FALLBACK_MODEL, GeminiModelConfig.FALLBACK_THINKING_LEVEL, coreLessonSchema, 8192)
     }
 
     private val primaryExercisesModel by lazy {
-        createJsonModel(GeminiModelConfig.PRIMARY_MODEL, GeminiModelConfig.PRIMARY_THINKING_LEVEL, exercisesListSchema, 4096)
+        createJsonModel(GeminiModelConfig.PRIMARY_MODEL, GeminiModelConfig.PRIMARY_THINKING_LEVEL, exercisesListSchema, 8192)
     }
     private val fallbackExercisesModel by lazy {
-        createJsonModel(GeminiModelConfig.FALLBACK_MODEL, GeminiModelConfig.FALLBACK_THINKING_LEVEL, exercisesListSchema, 4096)
+        createJsonModel(GeminiModelConfig.FALLBACK_MODEL, GeminiModelConfig.FALLBACK_THINKING_LEVEL, exercisesListSchema, 8192)
     }
 
     private val primaryExamplesModel by lazy {
@@ -259,10 +259,10 @@ class FirebaseGermanAiRepository(
     }
 
     private val primarySpeakingModel by lazy {
-        createJsonModel(GeminiModelConfig.PRIMARY_MODEL, GeminiModelConfig.PRIMARY_THINKING_LEVEL, speakingEvalSchema, 2048)
+        createJsonModel(GeminiModelConfig.PRIMARY_MODEL, GeminiModelConfig.PRIMARY_THINKING_LEVEL, speakingEvalSchema, 4096)
     }
     private val fallbackSpeakingModel by lazy {
-        createJsonModel(GeminiModelConfig.FALLBACK_MODEL, GeminiModelConfig.FALLBACK_THINKING_LEVEL, speakingEvalSchema, 2048)
+        createJsonModel(GeminiModelConfig.FALLBACK_MODEL, GeminiModelConfig.FALLBACK_THINKING_LEVEL, speakingEvalSchema, 4096)
     }
 
     private val exploreHelper by lazy {
@@ -299,6 +299,7 @@ class FirebaseGermanAiRepository(
             responseMimeType = "application/json"
             responseSchema = schema
             maxOutputTokens = maxTokens
+            temperature = 0.3f
             thinkingConfig = thinkingConfig { thinkingLevel = level }
         }
     )
@@ -310,10 +311,17 @@ class FirebaseGermanAiRepository(
         modelName = modelName,
         systemInstruction = tutorSystemInstruction,
         generationConfig = generationConfig {
-            maxOutputTokens = 1536
+            maxOutputTokens = 2048
+            temperature = 0.4f
             thinkingConfig = thinkingConfig { thinkingLevel = level }
         }
     )
+
+    private fun uiLanguageName(appLanguage: AppLanguage): String = when (appLanguage) {
+        AppLanguage.ARABIC -> "Arabic"
+        AppLanguage.FRENCH -> "French"
+        AppLanguage.ENGLISH -> "English"
+    }
 
     override suspend fun generateLesson(
         level: CefrLevel,
@@ -323,9 +331,13 @@ class FirebaseGermanAiRepository(
         onProgress: (status: String, progress: Float) -> Unit
     ): Result<LessonContent> = executeSafely("generating lesson") {
         ensureOnline()
-        val uiLangName = if (appLanguage == AppLanguage.ARABIC) "Arabic" else "English"
+        val uiLangName = uiLanguageName(appLanguage)
         onProgress(
-            if (appLanguage == AppLanguage.ARABIC) "جاري الاتصال بـ Gemini…" else "Connecting to Gemini…",
+            when (appLanguage) {
+                AppLanguage.ARABIC -> "جاري الاتصال بـ Gemini…"
+                AppLanguage.FRENCH -> "Connexion à Gemini…"
+                AppLanguage.ENGLISH -> "Connecting to Gemini…"
+            },
             0.12f
         )
 
@@ -334,31 +346,18 @@ class FirebaseGermanAiRepository(
         } else {
             "Write ALL explanations, translations, notes, and summaries in clear natural $uiLangName inside the explanationEn/summaryEn/english/note fields. Leave explanationDe/summaryDe null."
         }
-        val notesSnippet = if (notes.isNotBlank()) "\nNotes:\n${notes.take(1500)}" else ""
+        val notesSnippet = if (notes.isNotBlank()) "\nNotes:${notes.trim().take(800)}" else ""
 
         val corePrompt = """
-            Build the teaching part of a German lesson for CEFR ${level.code} (${level.label}).
-            Student's UI/native language: $uiLangName.
-            Topic: "$topic".$notesSnippet
-            - Set level="${level.code}", detect typical level in detectedLevel; if different, add brief levelMismatchNote in $uiLangName and still teach it.
-            - $langRule
-            - Keep ALL German sentences, highlights, articles (der/die/das), plurals, and tables strictly in German with accurate ä, ö, ü, ß.
-            - 1-2 crisp grammar rules with 1 compact conjugation/declension table, 2 exceptions (in $uiLangName), 2 memory tips (in $uiLangName).
-            - Exactly 8 short German example sentences with exact "highlight" substring, $uiLangName translation in "english", and 1-line note in $uiLangName.
-            - 3 common mistakes (wrong German, correct German, brief explanationEn in $uiLangName).
-            - 6 useful vocab items (german word, article der/die/das and plural for nouns, meaning in $uiLangName inside "english", partOfSpeech, German exampleSentence).
+            German lesson (${level.code}, UI=$uiLangName). Topic: "$topic".$notesSnippet
+            Rules: level="${level.code}", set detectedLevel (+ brief levelMismatchNote in $uiLangName if different). $langRule German text strictly in German (accurate ä/ö/ü/ß, genders, plurals).
+            Include: 1-2 crisp rules (2-sentence explanation, 1 compact table, 2 exceptions, 2 memory tips); 8 natural short examples (exact highlight, $uiLangName translation in english, 1-line note); 3 commonMistakes (wrong, correct, brief explanationEn in $uiLangName); 6 useful vocab items (german without article, article der/die/das, plural, meaning in $uiLangName, partOfSpeech, German exampleSentence).
         """.trimIndent()
 
         val exercisePrompt = """
-            Create exactly 10 concise German practice exercises for CEFR ${level.code}, topic: "$topic".$notesSnippet
-            Student's language for prompts and explanations: $uiLangName.
-            Mix: 3 MULTIPLE_CHOICE, 2 FILL_IN_BLANK, 2 WORD_ORDER, 2 TRANSLATION (from $uiLangName to German), 1 SHORT_WRITING.
-            Ids: "ex_1".."ex_10".
-            Strict validation rules:
-            - MULTIPLE_CHOICE: "correctAnswer" must exactly match one string in "options" (3 options).
-            - WORD_ORDER: "scrambledWords" must contain the exact shuffled words of "correctAnswer" (German sentence).
-            - Write prompts and explanationEn in concise $uiLangName (1 sentence), matching correctAnswer (German).
-            - Leave explanationDe/hint null unless B2-C2.
+            10 German exercises (${level.code}, UI=$uiLangName). Topic: "$topic".$notesSnippet
+            Mix: 3 MULTIPLE_CHOICE, 2 FILL_IN_BLANK, 2 WORD_ORDER, 2 TRANSLATION ($uiLangName->DE), 1 SHORT_WRITING. IDs ex_1..ex_10.
+            Rules: MC correctAnswer matches 1 of 3 options. WORD_ORDER scrambledWords = exact shuffled words of correctAnswer. Prompts/explanationEn crisp 1 sentence in $uiLangName. Leave explanationDe/hint null unless B2-C2.
         """.trimIndent()
 
         val coreDone = AtomicBoolean(false)
@@ -369,8 +368,11 @@ class FirebaseGermanAiRepository(
                 val res = runStreamWithFallback(primaryCoreModel, fallbackCoreModel, corePrompt) {
                     if (!exercisesDone.get()) {
                         onProgress(
-                            if (appLanguage == AppLanguage.ARABIC) "جاري كتابة القواعد والأمثلة والمفردات…"
-                            else "Writing rules, examples & vocab…",
+                            when (appLanguage) {
+                                AppLanguage.ARABIC -> "جاري كتابة القواعد والأمثلة والمفردات…"
+                                AppLanguage.FRENCH -> "Rédaction des règles, exemples & vocabulaire…"
+                                AppLanguage.ENGLISH -> "Writing rules, examples & vocab…"
+                            },
                             0.35f
                         )
                     }
@@ -379,8 +381,10 @@ class FirebaseGermanAiRepository(
                 onProgress(
                     when {
                         exercisesDone.get() && appLanguage == AppLanguage.ARABIC -> "جاري التحقق والحفظ…"
+                        exercisesDone.get() && appLanguage == AppLanguage.FRENCH -> "Validation & sauvegarde…"
                         exercisesDone.get() -> "Validating & saving…"
                         appLanguage == AppLanguage.ARABIC -> "القواعد جاهزة! جاري إنهاء التمارين…"
+                        appLanguage == AppLanguage.FRENCH -> "Règles prêtes ! Finalisation des exercices…"
                         else -> "Rules ready! Finishing exercises…"
                     },
                     if (exercisesDone.get()) 0.88f else 0.65f
@@ -391,8 +395,11 @@ class FirebaseGermanAiRepository(
                 val res = runStreamWithFallback(primaryExercisesModel, fallbackExercisesModel, exercisePrompt) {
                     if (!coreDone.get()) {
                         onProgress(
-                            if (appLanguage == AppLanguage.ARABIC) "جاري إنشاء 10 تمارين…"
-                            else "Generating 10 exercises…",
+                            when (appLanguage) {
+                                AppLanguage.ARABIC -> "جاري إنشاء 10 تمارين…"
+                                AppLanguage.FRENCH -> "Création de 10 exercices…"
+                                AppLanguage.ENGLISH -> "Generating 10 exercises…"
+                            },
                             0.38f
                         )
                     }
@@ -401,8 +408,10 @@ class FirebaseGermanAiRepository(
                 onProgress(
                     when {
                         coreDone.get() && appLanguage == AppLanguage.ARABIC -> "جاري التحقق والحفظ…"
+                        coreDone.get() && appLanguage == AppLanguage.FRENCH -> "Validation & sauvegarde…"
                         coreDone.get() -> "Validating & saving…"
                         appLanguage == AppLanguage.ARABIC -> "التمارين جاهزة! جاري إنهاء القواعد…"
+                        appLanguage == AppLanguage.FRENCH -> "Exercices prêts ! Finalisation des règles…"
                         else -> "Exercises ready! Finishing rules…"
                     },
                     if (coreDone.get()) 0.88f else 0.65f
@@ -439,7 +448,7 @@ class FirebaseGermanAiRepository(
         appLanguage: AppLanguage
     ): Result<String> = executeSafely("simplifying explanation") {
         ensureOnline()
-        val uiLangName = if (appLanguage == AppLanguage.ARABIC) "Arabic" else "English"
+        val uiLangName = uiLanguageName(appLanguage)
         val prompt = """
             Explain "${lesson.title}" (CEFR ${lesson.level.code}) much more simply in $uiLangName: 3 short bullet points + 2 tiny German examples with $uiLangName translations.
             Context: ${lesson.summaryEn}
@@ -454,7 +463,7 @@ class FirebaseGermanAiRepository(
         appLanguage: AppLanguage
     ): Result<List<LessonExample>> = executeSafely("loading more examples") {
         ensureOnline()
-        val uiLangName = if (appLanguage == AppLanguage.ARABIC) "Arabic" else "English"
+        val uiLangName = uiLanguageName(appLanguage)
         val existing = lesson.examples.take(8).joinToString(" | ") { it.german }
         val prompt = """
             Generate 4 new German example sentences for "${lesson.title}" (${lesson.level.code}).
@@ -488,7 +497,7 @@ class FirebaseGermanAiRepository(
         appLanguage: AppLanguage
     ): Result<List<Exercise>> = executeSafely("loading more exercises") {
         ensureOnline()
-        val uiLangName = if (appLanguage == AppLanguage.ARABIC) "Arabic" else "English"
+        val uiLangName = uiLanguageName(appLanguage)
         val prompt = """
             Generate 4 new exercises for "${lesson.title}" (${lesson.level.code}), IDs "extra_${existingCount + 1}"..
             Write prompts and explanationEn in $uiLangName. Keep German sentences/answers in German.
@@ -512,7 +521,7 @@ class FirebaseGermanAiRepository(
         appLanguage: AppLanguage
     ): Result<ExerciseEvaluation> = executeSafely("evaluating answer") {
         ensureOnline()
-        val uiLangName = if (appLanguage == AppLanguage.ARABIC) "Arabic" else "English"
+        val uiLangName = uiLanguageName(appLanguage)
         val prompt = """
             Evaluate a German learner's answer (${level.code}).
             Type: ${exercise.type.name} | Prompt: ${exercise.prompt}
@@ -538,24 +547,34 @@ class FirebaseGermanAiRepository(
         appLanguage: AppLanguage
     ): Result<String> = executeSafely("sending follow-up chat") {
         ensureOnline()
-        val uiLangName = if (appLanguage == AppLanguage.ARABIC) "Arabic" else "English"
+        val uiLangName = uiLanguageName(appLanguage)
         val chatHistory = buildList {
             add(
                 content("user") {
-                    text("Studying \"${lesson.title}\" (${lesson.level.code}). Reply concisely in $uiLangName while keeping German examples in German.")
+                    text("Lesson \"${lesson.title}\" (${lesson.level.code}). Reply in $uiLangName in 2-4 crisp lines (+1-2 short German examples when useful).")
                 }
             )
-            add(content("model") { text("Got it! Ask away about ${lesson.title}.") })
-            history.takeLast(10).forEach { msg ->
-                add(content(if (msg.isUser) "user" else "model") { text(msg.content) })
+            add(content("model") { text("Ready.") })
+            history.takeLast(6).forEach { msg ->
+                val compact = if (!msg.isUser && msg.content.length > 420) {
+                    msg.content.take(420).trimEnd() + "…"
+                } else {
+                    msg.content
+                }
+                add(content(if (msg.isUser) "user" else "model") { text(compact) })
             }
         }
         val reply = runWithFallback(primaryTextModel, fallbackTextModel) { model ->
             val chat = model.startChat(history = chatHistory)
             val buffer = StringBuilder()
+            var lastUsage: com.google.firebase.ai.type.UsageMetadata? = null
             chat.sendMessageStream(question).collect { chunk ->
                 val delta = chunk.text
                 if (!delta.isNullOrEmpty()) buffer.append(delta)
+                chunk.usageMetadata?.let { lastUsage = it }
+            }
+            lastUsage?.let {
+                tokenTracker?.recordTokens(it.promptTokenCount, it.candidatesTokenCount ?: 0, it.totalTokenCount)
             }
             buffer.toString()
         }
@@ -570,7 +589,7 @@ class FirebaseGermanAiRepository(
         appLanguage: AppLanguage
     ): Result<SpeakingEvaluation> = executeSafely("analyzing speaking") {
         ensureOnline()
-        val uiLangName = if (appLanguage == AppLanguage.ARABIC) "Arabic" else "English"
+        val uiLangName = uiLanguageName(appLanguage)
         val modePrompt = if (!targetSentence.isNullOrBlank()) {
             """
             The learner (CEFR ${level.code}) tried to read aloud this German sentence:
@@ -604,9 +623,14 @@ class FirebaseGermanAiRepository(
         }
         val rawJson = runWithFallback(primarySpeakingModel, fallbackSpeakingModel) { model ->
             val buffer = StringBuilder()
+            var lastUsage: com.google.firebase.ai.type.UsageMetadata? = null
             model.generateContentStream(prompt).collect { chunk ->
                 val delta = chunk.text
                 if (!delta.isNullOrEmpty()) buffer.append(delta)
+                chunk.usageMetadata?.let { lastUsage = it }
+            }
+            lastUsage?.let {
+                tokenTracker?.recordTokens(it.promptTokenCount, it.candidatesTokenCount ?: 0, it.totalTokenCount)
             }
             buffer.toString()
         }
@@ -636,14 +660,24 @@ class FirebaseGermanAiRepository(
         SpeakingEvaluation(
             transcript = obj.optString("transcript").trim(),
             accuracyScore = accScore,
-            fluencyLabel = obj.optString("fluencyLabel").trim().ifBlank { if (appLanguage == AppLanguage.ARABIC) "جيد" else "Good" },
+            fluencyLabel = obj.optString("fluencyLabel").trim().ifBlank {
+                when (appLanguage) {
+                    AppLanguage.ARABIC -> "جيد"
+                    AppLanguage.FRENCH -> "Bien"
+                    AppLanguage.ENGLISH -> "Good"
+                }
+            },
             summaryFeedback = obj.optString("summaryFeedback").trim(),
             correctedSentence = obj.optString("correctedSentence").trim().ifBlank { targetSentence.orEmpty() },
             mistakes = mistakes,
             isMatch = obj.optBoolean("isMatch", accScore >= 85),
             intonationScore = obj.optInt("intonationScore", accScore).coerceIn(0, 100),
             intonationLabel = obj.optString("intonationLabel").trim().ifBlank {
-                if (appLanguage == AppLanguage.ARABIC) "نبرة جيدة" else "Good melody"
+                when (appLanguage) {
+                    AppLanguage.ARABIC -> "نبرة جيدة"
+                    AppLanguage.FRENCH -> "Bonne mélodie"
+                    AppLanguage.ENGLISH -> "Good melody"
+                }
             },
             intonationFeedback = obj.optString("intonationFeedback").trim(),
             stressTip = obj.optString("stressTip").trim()
@@ -660,7 +694,11 @@ class FirebaseGermanAiRepository(
         val clean = text.trim()
         if (clean.isEmpty()) {
             throw IllegalArgumentException(
-                if (appLanguage == AppLanguage.ARABIC) "اكتب جملة ألمانية أولاً." else "Enter a German sentence first."
+                when (appLanguage) {
+                    AppLanguage.ARABIC -> "اكتب جملة ألمانية أولاً."
+                    AppLanguage.FRENCH -> "Saisissez d'abord une phrase allemande."
+                    AppLanguage.ENGLISH -> "Enter a German sentence first."
+                }
             )
         }
         val styleInstruction = if (slow) {
@@ -675,8 +713,11 @@ class FirebaseGermanAiRepository(
         val audioPart = response.candidates.firstOrNull()?.content?.parts
             ?.firstOrNull { it is InlineDataPart } as? InlineDataPart
             ?: throw IllegalStateException(
-                if (appLanguage == AppLanguage.ARABIC) "لم يُرجع Gemini صوتاً لهذه الجملة."
-                else "Gemini did not return audio for this sentence."
+                when (appLanguage) {
+                    AppLanguage.ARABIC -> "لم يُرجع Gemini صوتاً لهذه الجملة."
+                    AppLanguage.FRENCH -> "Gemini n'a pas renvoyé d'audio pour cette phrase."
+                    AppLanguage.ENGLISH -> "Gemini did not return audio for this sentence."
+                }
             )
         AiAudioResult(
             bytes = audioPart.inlineData,
@@ -737,6 +778,7 @@ class FirebaseGermanAiRepository(
     ): String = runWithFallback(primary, fallback) { model ->
         val buffer = StringBuilder()
         var sawFirst = false
+        var lastUsage: com.google.firebase.ai.type.UsageMetadata? = null
         model.generateContentStream(prompt).collect { chunk ->
             val delta = chunk.text
             if (!delta.isNullOrEmpty()) {
@@ -746,6 +788,10 @@ class FirebaseGermanAiRepository(
                 }
                 buffer.append(delta)
             }
+            chunk.usageMetadata?.let { lastUsage = it }
+        }
+        lastUsage?.let {
+            tokenTracker?.recordTokens(it.promptTokenCount, it.candidatesTokenCount ?: 0, it.totalTokenCount)
         }
         buffer.toString()
     }
@@ -805,10 +851,14 @@ class FirebaseGermanAiRepository(
     private fun mapFriendlyError(e: Exception): String {
         val raw = e.message.orEmpty()
         val lower = raw.lowercase()
+        val className = e.javaClass.simpleName
         return when {
             raw == "NO_INTERNET" || e is UnknownHostException || e is ConnectException ||
                 "unable to resolve host" in lower || "network" in lower && "unreachable" in lower ->
                 "No internet connection. Please connect to the internet to use Gemini. Your saved lessons remain readable offline."
+
+            className == "ResponseStoppedException" || "max_tokens" in lower || "max tokens" in lower ->
+                "The AI response was cut off before finishing. Please try again."
 
             "app check" in lower || "403" in lower && ("attest" in lower || "forbidden" in lower || "permission" in lower) ->
                 "Firebase App Check rejected this request (HTTP 403). Make sure your App Check debug token is registered and restart the app."
@@ -818,6 +868,9 @@ class FirebaseGermanAiRepository(
 
             "404" in lower || "not found" in lower && "model" in lower || "model_not_found" in lower ->
                 "Configured Gemini model (${GeminiModelConfig.PRIMARY_MODEL}) was not found. Check GeminiModelConfig.kt and your Firebase AI Logic setup."
+
+            "400" in lower || "401" in lower || "invalid_argument" in lower ->
+                "Gemini request configuration error ($raw). Please try again."
 
             e is RequestTimeoutException || e is SocketTimeoutException || "timeout" in lower || "deadline exceeded" in lower ->
                 "The request timed out. Please try again on a stronger connection."

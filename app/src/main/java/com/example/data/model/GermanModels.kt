@@ -309,6 +309,7 @@ enum class AppLanguage(
     val isRtl: Boolean
 ) {
     ENGLISH("en", "English", "EN", isRtl = false),
+    FRENCH("fr", "Français", "FR", isRtl = false),
     ARABIC("ar", "العربية", "ع", isRtl = true);
 
     companion object {
@@ -346,13 +347,20 @@ data class AiAudioResult(
 enum class AiVoiceOption(
     val voiceName: String,
     val labelEn: String,
+    val labelFr: String,
     val labelAr: String
 ) {
-    KORE("Kore", "Kore", "كوري"),
-    PUCK("Puck", "Puck", "باك"),
-    CHARON("Charon", "Charon", "شارون"),
-    AOEDE("Aoede", "Aoede", "أويدي"),
-    FENRIR("Fenrir", "Fenrir", "فنرير")
+    KORE("Kore", "Kore", "Kore", "كوري"),
+    PUCK("Puck", "Puck", "Puck", "باك"),
+    CHARON("Charon", "Charon", "Charon", "شارون"),
+    AOEDE("Aoede", "Aoede", "Aoede", "أويدي"),
+    FENRIR("Fenrir", "Fenrir", "Fenrir", "فنرير");
+
+    fun labelFor(language: AppLanguage): String = when (language) {
+        AppLanguage.ARABIC -> labelAr
+        AppLanguage.FRENCH -> labelFr
+        AppLanguage.ENGLISH -> labelEn
+    }
 }
 
 fun defaultSpeakingSentencesFor(level: CefrLevel): List<String> = when (level) {

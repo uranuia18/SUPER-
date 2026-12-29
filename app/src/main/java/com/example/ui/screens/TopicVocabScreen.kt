@@ -219,12 +219,11 @@ fun TopicVocabScreen(
                             rowItems.forEach { preset ->
                                 TopicPresetCard(
                                     preset = preset,
-                                    isAr = isAr,
+                                    appLanguage = appLanguage,
                                     offlineBadge = exStrings.offlineReadyBadge,
                                     modifier = Modifier.weight(1f),
                                     onClick = {
-                                        val label = if (isAr) preset.labelAr else preset.labelEn
-                                        onLoadTopic(preset.promptTopic, label, false)
+                                        onLoadTopic(preset.promptTopic, preset.labelFor(appLanguage), false)
                                     }
                                 )
                             }
@@ -397,7 +396,7 @@ fun TopicVocabScreen(
 @Composable
 private fun TopicPresetCard(
     preset: TopicPreset,
-    isAr: Boolean,
+    appLanguage: AppLanguage,
     offlineBadge: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -444,7 +443,7 @@ private fun TopicPresetCard(
                 }
             }
             Text(
-                text = if (isAr) preset.labelAr else preset.labelEn,
+                text = preset.labelFor(appLanguage),
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,

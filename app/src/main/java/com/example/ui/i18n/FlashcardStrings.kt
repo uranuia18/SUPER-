@@ -141,6 +141,55 @@ private val ArabicFlashcardStrings = FlashcardStrings(
     deleteCustomDesc = "حذف الكلمة المخصصة"
 )
 
+private val FrenchFlashcardStrings = FlashcardStrings(
+    modeMistakes = "Erreurs",
+    modeFlashcards = "Cartes mémo",
+    filterAll = "Tout",
+    filterDue = "À revoir",
+    filterCustom = "Perso",
+    filterLessons = "Leçons",
+    filterTopics = "Thèmes",
+    filterArticles = "Lecture",
+    sourceLesson = "Leçon",
+    sourceTopic = "Thème",
+    sourceArticle = "Lecture",
+    sourceCustom = "Perso",
+    shuffle = "Mélanger",
+    shuffledBadge = "Mélangé",
+    progressLabel = { index, total -> "$index / $total" },
+    knownCount = { count -> "$count maîtrisé(s)" },
+    masteredBadge = "Maîtrisé",
+    dueBadge = "À revoir",
+    addWord = "Ajouter un mot",
+    tapToFlip = "Touchez la carte pour voir la traduction",
+    tapToFlipBack = "Touchez pour retourner la carte",
+    listen = "Écouter",
+    slow = "Lent",
+    aiRead = "Lecture IA",
+    pluralPrefix = "Pluriel :",
+    exampleLabel = "EXEMPLE",
+    prev = "Précédent",
+    stillLearning = "À revoir",
+    gotIt = "Acquis !",
+    deckCompleteTitle = "Session terminée !",
+    deckCompleteSubtitle = { known, total -> "Vous avez marqué $known mot(s) sur $total comme acquis." },
+    reQueuedHint = { count -> "$count carte${if (count == 1) "" else "s"} revue(s) durant cette session" },
+    practiceAgain = "Recommencer",
+    shuffleRestart = "Mélanger et rejouer",
+    emptyTitle = "Aucun vocabulaire enregistré",
+    emptySubtitle = "Ajoutez un mot, touchez un mot dans les articles ou ouvrez un thème pour créer vos cartes hors ligne.",
+    emptyFilteredSubtitle = "Aucun mot ne correspond à ce filtre. Passez sur Tout ou ajoutez un mot personnalisé.",
+    browseTopics = "Mots par thème",
+    tryStarterDeck = "Pack de départ",
+    starterDeckBanner = "Pack de départ hors ligne (École et Marché)",
+    exitStarterDeck = "Retour aux mots",
+    upNextTitle = { count -> "Dans ce paquet ($count)" },
+    deleteCustomDesc = "Supprimer ce mot"
+)
+
 @Composable
-fun flashcardStrings(): FlashcardStrings =
-    if (LocalAppStrings.current.language == AppLanguage.ARABIC) ArabicFlashcardStrings else EnglishFlashcardStrings
+fun flashcardStrings(): FlashcardStrings = when (LocalAppStrings.current.language) {
+    AppLanguage.ENGLISH -> EnglishFlashcardStrings
+    AppLanguage.FRENCH -> FrenchFlashcardStrings
+    AppLanguage.ARABIC -> ArabicFlashcardStrings
+}

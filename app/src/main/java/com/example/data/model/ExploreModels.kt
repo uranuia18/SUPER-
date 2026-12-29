@@ -47,10 +47,17 @@ data class QuizGameQuestion(
 data class TopicPreset(
     val id: String,
     val labelEn: String,
+    val labelFr: String,
     val labelAr: String,
     val promptTopic: String,
     val germanHint: String
-)
+) {
+    fun labelFor(language: AppLanguage): String = when (language) {
+        AppLanguage.ARABIC -> labelAr
+        AppLanguage.FRENCH -> labelFr
+        AppLanguage.ENGLISH -> labelEn
+    }
+}
 
 data class TopicVocabDeck(
     val topicTitle: String,
@@ -61,14 +68,22 @@ data class TopicVocabDeck(
 data class ExploreTopicChip(
     val id: String,
     val labelEn: String,
+    val labelFr: String,
     val labelAr: String,
     val promptTopic: String
-)
+) {
+    fun labelFor(language: AppLanguage): String = when (language) {
+        AppLanguage.ARABIC -> labelAr
+        AppLanguage.FRENCH -> labelFr
+        AppLanguage.ENGLISH -> labelEn
+    }
+}
 
 val DefaultTopicPresets: List<TopicPreset> = listOf(
     TopicPreset(
         id = "school",
         labelEn = "School Things",
+        labelFr = "Affaires scolaires",
         labelAr = "أدوات المدرسة",
         promptTopic = "School things and classroom supplies (Schulsachen)",
         germanHint = "Schulsachen"
@@ -76,6 +91,7 @@ val DefaultTopicPresets: List<TopicPreset> = listOf(
     TopicPreset(
         id = "market",
         labelEn = "Market & Food",
+        labelFr = "Marché & Cuisine",
         labelAr = "السوق والطعام",
         promptTopic = "Market, groceries, fruits, vegetables and everyday food",
         germanHint = "Markt & Essen"
@@ -83,6 +99,7 @@ val DefaultTopicPresets: List<TopicPreset> = listOf(
     TopicPreset(
         id = "home",
         labelEn = "Home & Furniture",
+        labelFr = "Maison & Meubles",
         labelAr = "المنزل والأثاث",
         promptTopic = "Home, rooms, kitchen items and furniture",
         germanHint = "Wohnung & Möbel"
@@ -90,6 +107,7 @@ val DefaultTopicPresets: List<TopicPreset> = listOf(
     TopicPreset(
         id = "city",
         labelEn = "City & Transport",
+        labelFr = "Ville & Transports",
         labelAr = "المدينة والمواصلات",
         promptTopic = "City places, directions and public transport",
         germanHint = "Stadt & Verkehr"
@@ -97,6 +115,7 @@ val DefaultTopicPresets: List<TopicPreset> = listOf(
     TopicPreset(
         id = "clothes",
         labelEn = "Clothes",
+        labelFr = "Vêtements",
         labelAr = "الملابس",
         promptTopic = "Clothes, shoes and everyday accessories",
         germanHint = "Kleidung"
@@ -104,6 +123,7 @@ val DefaultTopicPresets: List<TopicPreset> = listOf(
     TopicPreset(
         id = "health",
         labelEn = "Body & Health",
+        labelFr = "Corps & Santé",
         labelAr = "الجسم والصحة",
         promptTopic = "Body parts, pharmacy, doctor visit and health",
         germanHint = "Körper & Gesundheit"
@@ -111,6 +131,7 @@ val DefaultTopicPresets: List<TopicPreset> = listOf(
     TopicPreset(
         id = "work",
         labelEn = "Work & Office",
+        labelFr = "Travail & Bureau",
         labelAr = "العمل والمكتب",
         promptTopic = "Professions, office tools and workplace nouns",
         germanHint = "Arbeit & Büro"
@@ -118,6 +139,7 @@ val DefaultTopicPresets: List<TopicPreset> = listOf(
     TopicPreset(
         id = "nature",
         labelEn = "Nature & Weather",
+        labelFr = "Nature & Météo",
         labelAr = "الطبيعة والطقس",
         promptTopic = "Weather, seasons, animals and nature",
         germanHint = "Natur & Wetter"
@@ -125,24 +147,24 @@ val DefaultTopicPresets: List<TopicPreset> = listOf(
 )
 
 val ReadingTopicChips: List<ExploreTopicChip> = listOf(
-    ExploreTopicChip("daily", "Daily Life", "الحياة اليومية", "Everyday life in a German city"),
-    ExploreTopicChip("cafe", "Café & Travel", "مقهى وسفر", "Ordering at a café or taking a train in Germany"),
-    ExploreTopicChip("story", "Short Story", "قصة قصيرة", "A warm short story about friendship or a weekend trip"),
-    ExploreTopicChip("work", "Work & Study", "العمل والدراسة", "University or office day in Germany"),
-    ExploreTopicChip("dialog", "Dialogue", "حوار", "A natural realistic conversation between two people")
+    ExploreTopicChip("daily", "Daily Life", "Vie quotidienne", "الحياة اليومية", "Everyday life in a German city"),
+    ExploreTopicChip("cafe", "Café & Travel", "Café & Voyage", "مقهى وسفر", "Ordering at a café or taking a train in Germany"),
+    ExploreTopicChip("story", "Short Story", "Nouvelle", "قصة قصيرة", "A warm short story about friendship or a weekend trip"),
+    ExploreTopicChip("work", "Work & Study", "Travail & Études", "العمل والدراسة", "University or office day in Germany"),
+    ExploreTopicChip("dialog", "Dialogue", "Dialogue", "حوار", "A natural realistic conversation between two people")
 )
 
 val CultureTopicChips: List<ExploreTopicChip> = listOf(
-    ExploreTopicChip("traditions", "Traditions", "تقاليد وعادات", "German traditions like Kaffee und Kuchen, Pfand, or Verein"),
-    ExploreTopicChip("food", "Food & Bakery", "الطعام والمخبز", "German bread culture, regional dishes and bakery life"),
-    ExploreTopicChip("etiquette", "Etiquette", "الإتيكيت", "German social rules, punctuality, Du vs Sie and quiet hours (Ruhezeit)"),
-    ExploreTopicChip("holidays", "Holidays", "الأعياد", "German festivals and holidays like Oktoberfest, Christmas markets, or Karneval"),
-    ExploreTopicChip("cities", "Cities & History", "المدن والتاريخ", "Interesting facts about German cities, regions and landmarks")
+    ExploreTopicChip("traditions", "Traditions", "Traditions", "تقاليد وعادات", "German traditions like Kaffee und Kuchen, Pfand, or Verein"),
+    ExploreTopicChip("food", "Food & Bakery", "Cuisine & Boulangerie", "الطعام والمخبز", "German bread culture, regional dishes and bakery life"),
+    ExploreTopicChip("etiquette", "Etiquette", "Savoir-vivre", "الإتيكيت", "German social rules, punctuality, Du vs Sie and quiet hours (Ruhezeit)"),
+    ExploreTopicChip("holidays", "Holidays", "Fêtes", "الأعياد", "German festivals and holidays like Oktoberfest, Christmas markets, or Karneval"),
+    ExploreTopicChip("cities", "Cities & History", "Villes & Histoire", "المدن والتاريخ", "Interesting facts about German cities, regions and landmarks")
 )
 
 val NewsFocusChips: List<ExploreTopicChip> = listOf(
-    ExploreTopicChip("germany", "Germany", "ألمانيا", "Germany top news today"),
-    ExploreTopicChip("world", "World", "العالم", "Top world news today"),
-    ExploreTopicChip("tech", "Tech & Science", "تقنية وعلوم", "Science and technology news today"),
-    ExploreTopicChip("sport", "Sports", "الرياضة", "German and European sports news today")
+    ExploreTopicChip("germany", "Germany", "Allemagne", "ألمانيا", "Germany top news today"),
+    ExploreTopicChip("world", "World", "Monde", "العالم", "Top world news today"),
+    ExploreTopicChip("tech", "Tech & Science", "Tech & Science", "تقنية وعلوم", "Science and technology news today"),
+    ExploreTopicChip("sport", "Sports", "Sports", "الرياضة", "German and European sports news today")
 )

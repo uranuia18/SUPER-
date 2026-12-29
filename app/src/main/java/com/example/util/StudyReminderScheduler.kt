@@ -22,19 +22,30 @@ object StudyReminderScheduler {
     private const val NOTIFICATION_ID = 1007
     private const val REQUEST_CODE = 1007
     const val EXTRA_IS_ARABIC = "extra_is_arabic"
+    const val EXTRA_LANGUAGE_CODE = "extra_language_code"
 
     fun ensureChannel(context: Context, isArabic: Boolean = false) {
+        ensureChannelForCode(context, if (isArabic) "ar" else "en")
+    }
+
+    fun ensureChannelForCode(context: Context, languageCode: String) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channelName = when (languageCode) {
+                "ar" -> "تذكير الدراسة اليومي"
+                "fr" -> "Rappel d'étude quotidien"
+                else -> "Daily Study Reminder"
+            }
+            val channelDesc = when (languageCode) {
+                "ar" -> "تذكير لطيف لممارسة الألمانية والحفاظ على سلسلتك اليومية."
+                "fr" -> "Petit rappel quotidien pour garder votre série d'allemand active."
+                else -> "Gentle daily nudge to keep your German study streak alive."
+            }
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                if (isArabic) "تذكير الدراسة اليومي" else "Daily Study Reminder",
+                channelName,
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = if (isArabic) {
-                    "تذكير لطيف لممارسة الألمانية والحفاظ على سلسلتك اليومية."
-                } else {
-                    "Gentle daily nudge to keep your German study streak alive."
-                }
+                description = channelDesc
             }
             val manager = context.getSystemService(NotificationManager::class.java)
             manager?.createNotificationChannel(channel)
@@ -53,10 +64,15 @@ object StudyReminderScheduler {
     }
 
     fun scheduleDaily(context: Context, hour: Int, minute: Int, isArabic: Boolean) {
-        ensureChannel(context, isArabic)
+        scheduleDaily(context, hour, minute, if (isArabic) "ar" else "en")
+    }
+
+    fun scheduleDaily(context: Context, hour: Int, minute: Int, languageCode: String) {
+        ensureChannelForCode(context, languageCode)
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         val intent = Intent(context, StudyReminderReceiver::class.java).apply {
-            putExtra(EXTRA_IS_ARABIC, isArabic)
+            putExtra(EXTRA_LANGUAGE_CODE, languageCode)
+            putExtra(EXTRA_IS_ARABIC, languageCode == "ar")
         }
         val pendingIntent = PendingIntent.getBroadcast(
             context,
@@ -97,8 +113,12 @@ object StudyReminderScheduler {
     }
 
     fun showReminderNotification(context: Context, isArabic: Boolean) {
+        showReminderNotification(context, if (isArabic) "ar" else "en")
+    }
+
+    fun showReminderNotification(context: Context, languageCode: String) {
         if (!hasNotificationPermission(context)) return
-        ensureChannel(context, isArabic)
+        ensureChannelForCode(context, languageCode)
 
         val openAppIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -110,11 +130,15 @@ object StudyReminderScheduler {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val title = if (isArabic) "وقت الألمانية اليوم! 🇩🇪" else "Time for your daily German! 🇩🇪"
-        val body = if (isArabic) {
-            "راجع بطاقاتك أو اقرأ خبراً سريعاً للحفاظ على سلسلتك في SUPER!."
-        } else {
-            "Review a few flashcards or read today's news to hit your daily SUPER! goal."
+        val title = when (languageCode) {
+            "ar" -> "وقت الألمانية اليوم! 🇩🇪"
+            "fr" -> "L'heure de votre allemand ! 🇩🇪"
+            else -> "Time for your daily German! 🇩🇪"
+        }
+        val body = when (languageCode) {
+            "ar" -> "راجع بطاقاتك أو اقرأ خبراً سريعاً للحفاظ على سلسلتك في SUPER!."
+            "fr" -> "Révisez quelques cartes ou lisez les actualités pour atteindre votre objectif SUPER!."
+            else -> "Review a few flashcards or read today's news to hit your daily SUPER! goal."
         }
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
@@ -135,7 +159,8 @@ object StudyReminderScheduler {
 
 class StudyReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val isArabic = intent.getBooleanExtra(StudyReminderScheduler.EXTRA_IS_ARABIC, false)
-        StudyReminderScheduler.showReminderNotification(context, isArabic)
+        val code = intent.getStringExtra(StudyReminderScheduler.EXTRA_LANGUAGE_CODE)
+            ?: if (intent.getBooleanExtra(StudyReminderScheduler.EXTRA_IS_ARABIC, false)) "ar" else "en"
+        StudyReminderScheduler.showReminderNotification(context, code)
     }
 }

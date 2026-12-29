@@ -36,6 +36,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -47,6 +50,7 @@ import com.example.data.model.AppDestination
 import com.example.data.model.ExploreSection
 import com.example.data.model.ThemeMode
 import com.example.ui.MainViewModel
+import com.example.ui.components.PersonalGeminiKeySheet
 import com.example.ui.i18n.LocalAppStrings
 import com.example.ui.i18n.stringsFor
 import com.example.ui.screens.ExploreArticleScreen
@@ -123,6 +127,11 @@ fun DeutschWerkApp(vm: MainViewModel = viewModel()) {
     val dailyGoalTarget by vm.dailyGoalTarget.collectAsStateWithLifecycle()
     val reminderEnabled by vm.reminderEnabled.collectAsStateWithLifecycle()
     val reminderHour by vm.reminderHour.collectAsStateWithLifecycle()
+    val personalKeyMasked by vm.personalKeyMasked.collectAsStateWithLifecycle()
+    val personalKeyModel by vm.personalKeyModel.collectAsStateWithLifecycle()
+    val personalKeyUiState by vm.personalKeyUiState.collectAsStateWithLifecycle()
+    val aiUsageSnapshot by vm.aiUsageSnapshot.collectAsStateWithLifecycle()
+    var showPersonalKeySheet by remember { mutableStateOf(false) }
     val savedGermanWords = savedVocabCards.map { it.vocab.german.trim().lowercase() }.toSet()
 
     DeutschWerkTheme(darkTheme = useDarkTheme, isArabic = appLanguage.isRtl) {
@@ -329,10 +338,17 @@ fun DeutschWerkApp(vm: MainViewModel = viewModel()) {
                                 onOpenReview = { vm.setDestination(AppDestination.REVIEW) },
                                 onOpenExplore = { section -> vm.openExploreSection(section) },
                                 onCycleTheme = { vm.cycleThemeMode() },
+                                onSelectLanguage = { vm.setLanguage(it) },
                                 onToggleLanguage = { vm.toggleLanguage() },
                                 todayActionsCount = progressSnapshot.todayActionsCount,
                                 dailyGoalTarget = dailyGoalTarget,
-                                onOpenProgress = { vm.setDestination(AppDestination.PROGRESS) }
+                                onOpenProgress = { vm.setDestination(AppDestination.PROGRESS) },
+                                personalKeyMasked = personalKeyMasked,
+                                aiUsageSnapshot = aiUsageSnapshot,
+                                onOpenAiKeySettings = {
+                                    vm.resetPersonalKeyFeedback()
+                                    showPersonalKeySheet = true
+                                }
                             )
                             AppDestination.LIBRARY -> LibraryScreen(
                                 lessons = allLessons,
@@ -397,6 +413,21 @@ fun DeutschWerkApp(vm: MainViewModel = viewModel()) {
                         }
                     }
                 }
+            }
+            if (showPersonalKeySheet) {
+                PersonalGeminiKeySheet(
+                    appLanguage = appLanguage,
+                    maskedKey = personalKeyMasked,
+                    preferredModel = personalKeyModel,
+                    usageSnapshot = aiUsageSnapshot,
+                    uiState = personalKeyUiState,
+                    onValidateAndSave = { key -> vm.saveAndValidatePersonalKey(key) },
+                    onClearKey = { vm.clearPersonalKey() },
+                    onDismiss = {
+                        showPersonalKeySheet = false
+                        vm.resetPersonalKeyFeedback()
+                    }
+                )
             }
         }
         }

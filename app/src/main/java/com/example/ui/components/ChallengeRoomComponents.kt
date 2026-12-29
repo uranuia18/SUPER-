@@ -67,6 +67,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.model.AppLanguage
 import com.example.data.model.CefrLevel
 import com.example.data.model.ChallengeMode
 import com.example.data.model.ChallengePlayerState
@@ -134,12 +135,12 @@ fun CreateChallengeDialog(
                         ) {
                             Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
                                 Text(
-                                    text = if (strings.isArabic) mode.titleAr else mode.titleEn,
+                                    text = mode.titleFor(strings.language),
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                     color = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = if (strings.isArabic) mode.descAr else mode.descEn,
+                                    text = mode.descFor(strings.language),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -313,7 +314,7 @@ fun ChallengeRoomLobbyView(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "${if (strings.isArabic) room.parsedMode.titleAr else room.parsedMode.titleEn} · ${room.parsedLevel.code} · ${room.questions.size} Q",
+                                text = "${room.parsedMode.titleFor(strings.language)} · ${room.parsedLevel.code} · ${room.questions.size} Q",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Color.White.copy(alpha = 0.82f)
                             )
@@ -1048,9 +1049,17 @@ fun ChallengePlaySessionView(
                     ) {
                         Text(
                             text = if (isRight) {
-                                if (strings.isArabic) "إجابة صحيحة! +100" else "Correct! +100"
+                                when (strings.language) {
+                                    AppLanguage.ARABIC -> "إجابة صحيحة! +100"
+                                    AppLanguage.FRENCH -> "Correct ! +100"
+                                    AppLanguage.ENGLISH -> "Correct! +100"
+                                }
                             } else {
-                                if (strings.isArabic) "ليس تماماً" else "Not quite"
+                                when (strings.language) {
+                                    AppLanguage.ARABIC -> "ليس تماماً"
+                                    AppLanguage.FRENCH -> "Pas tout à fait"
+                                    AppLanguage.ENGLISH -> "Not quite"
+                                }
                             },
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                             color = if (isRight) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onErrorContainer

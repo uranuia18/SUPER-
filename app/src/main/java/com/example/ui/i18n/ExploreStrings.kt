@@ -87,7 +87,11 @@ data class ExploreStrings(
         ExploreSection.NEWS -> cardNewsTitle
         ExploreSection.QUIZ -> cardQuizTitle
         ExploreSection.TOPICS -> cardTopicsTitle
-        ExploreSection.FRIENDS -> if (language == AppLanguage.ARABIC) "تحدي الأصدقاء" else "Friends Arena"
+        ExploreSection.FRIENDS -> when (language) {
+            AppLanguage.ARABIC -> "تحدي الأصدقاء"
+            AppLanguage.FRENCH -> "Défi entre amis"
+            AppLanguage.ENGLISH -> "Friends Arena"
+        }
     }
 
     fun quizModeTitle(mode: QuizGameMode): String = when (mode) {
@@ -243,5 +247,81 @@ val ArabicExploreStrings = ExploreStrings(
     offlineModeNoticeQuiz = "أنت تلعب الآن من بنك الأسئلة المحلي بدون إنترنت. اتصل بالإنترنت في أي وقت لجولات AI جديدة."
 )
 
-fun exploreStringsFor(language: AppLanguage): ExploreStrings =
-    if (language == AppLanguage.ARABIC) ArabicExploreStrings else EnglishExploreStrings
+val FrenchExploreStrings = ExploreStrings(
+    language = AppLanguage.FRENCH,
+    exploreHeader = "Explorer l'allemand",
+    exploreSubtitle = "Lisez, découvrez la culture, suivez l'actu, jouez et enrichissez votre vocabulaire.",
+    cardReadingTitle = "Textes de lecture",
+    cardReadingDesc = "Histoires et dialogues adaptés au niveau",
+    cardCultureTitle = "Culture générale",
+    cardCultureDesc = "Traditions, cuisine et vie en Allemagne",
+    cardNewsTitle = "Actualités du jour",
+    cardNewsDesc = "Actualités allemandes originales · non simplifiées",
+    cardNewsBadge = "DIRECT",
+    cardQuizTitle = "Jeux et quiz",
+    cardQuizDesc = "Course aux articles, associations et quiz",
+    cardTopicsTitle = "Mots par thème",
+    cardTopicsDesc = "École, marché, maison, vêtements et plus",
+    readingSubtitle = { "Texte de lecture CECRL $it avec audio et quiz de compréhension" },
+    cultureSubtitle = { "Découvrez la culture germanophone adaptée au niveau $it" },
+    newsSubtitle = { "Titres allemands originaux de Tagesschau & Sportschau" },
+    customTopicPlaceholderReading = "Ou écrivez un sujet de lecture…",
+    customTopicPlaceholderCulture = "Ou demandez une tradition / ville allemande…",
+    generateArticleBtn = "Générer le texte",
+    refreshNewsBtn = "Charger l'actualité",
+    loadingArticle = "Rédaction de votre texte allemand…",
+    loadingNews = "Chargement des actualités allemandes originales…",
+    showTranslation = "Voir en français",
+    hideTranslation = "Masquer le français",
+    keyVocabulary = "Vocabulaire clé",
+    comprehensionTitle = "Compréhension rapide",
+    tapArticleHint = "Appuyez sur Écouter ou Lecture IA pour entendre le texte en allemand.",
+    newArticleBtn = "Nouveau texte",
+    retryBtn = "Réessayer",
+    readFullTextAi = "Lecture IA",
+    readSlowAi = "IA lent",
+    listenDevice = "Écouter",
+    practiceSpeaking = "Parler",
+    quizTitle = "Jeux et quiz",
+    quizSubtitle = { "Défis rapides et ludiques en allemand pour le niveau $it." },
+    modeArticleRush = "Course aux articles",
+    modeArticleRushDesc = "der · die · das à toute vitesse",
+    modeMeaningMatch = "Associer les sens",
+    modeMeaningMatchDesc = "Reliez les mots allemands à leur traduction",
+    modeTriviaGap = "Culture & trous",
+    modeTriviaGapDesc = "Textes à trous et faits sur l'Allemagne",
+    loadingQuiz = "Préparation de votre quiz…",
+    questionProgress = { cur, total -> "Question $cur sur $total" },
+    scoreLabel = { "Score $it" },
+    streakLabel = { "Série $it" },
+    nextQuestion = "Suivant",
+    seeResults = "Voir les résultats",
+    quizDoneTitle = "Manche terminée !",
+    quizDoneSubtitle = { score, total -> "Vous avez $score bonne(s) réponse(s) sur $total." },
+    playAgain = "Rejouer",
+    switchGame = "Autres jeux",
+    topicsTitle = "Noms par thème",
+    topicsSubtitle = { "Noms allemands groupés avec der/die/das et pluriels ($it)." },
+    customVocabPlaceholder = "Thème libre (ex. : aéroport, cuisine)…",
+    loadCustomVocab = "Générer",
+    loadingVocab = "Collecte du vocabulaire…",
+    wordsCount = { "$it mots" },
+    backToTopics = "Tous les thèmes",
+    correctBadge = "Correct !",
+    wrongBadge = "Pas tout à fait",
+    offlineReadyBadge = "HORS LIGNE",
+    savedOfflineBadge = "Hors ligne",
+    builtInBadge = "Intégré hors ligne",
+    availableOfflineTitle = "Disponible hors ligne",
+    savedDecksTitle = "Listes hors ligne",
+    playOfflineBtn = "Jouer hors ligne",
+    playWithAiBtn = "Nouvelle manche IA",
+    refreshWithAiBtn = "Actualiser avec l'IA",
+    offlineModeNoticeQuiz = "Vous jouez avec votre banque locale hors ligne. Reconnectez-vous pour des manches IA inédites."
+)
+
+fun exploreStringsFor(language: AppLanguage): ExploreStrings = when (language) {
+    AppLanguage.ENGLISH -> EnglishExploreStrings
+    AppLanguage.FRENCH -> FrenchExploreStrings
+    AppLanguage.ARABIC -> ArabicExploreStrings
+}

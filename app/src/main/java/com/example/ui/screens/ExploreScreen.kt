@@ -97,20 +97,20 @@ fun ExploreScreen(
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                         Text(
-                            text = if (isAr) {
-                                "اضغط على أي كلمة أثناء القراءة لحفظها في بطاقاتك"
-                            } else {
-                                "Tap any German word while reading to look up & save"
+                            text = when (appLanguage) {
+                                AppLanguage.ARABIC -> "اضغط على أي كلمة أثناء القراءة لحفظها في بطاقاتك"
+                                AppLanguage.FRENCH -> "Touchez n'importe quel mot en lisant pour le traduire et l'enregistrer"
+                                AppLanguage.ENGLISH -> "Tap any German word while reading to look up & save"
                             },
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onTertiaryContainer
                         )
                         if (savedOfflineCount > 0) {
                             Text(
-                                text = if (isAr) {
-                                    "$savedOfflineCount عناصر محفوظة متاحة دون إنترنت"
-                                } else {
-                                    "$savedOfflineCount saved items ready offline"
+                                text = when (appLanguage) {
+                                    AppLanguage.ARABIC -> "$savedOfflineCount عناصر محفوظة متاحة دون إنترنت"
+                                    AppLanguage.FRENCH -> "$savedOfflineCount élément(s) enregistré(s) hors ligne"
+                                    AppLanguage.ENGLISH -> "$savedOfflineCount saved items ready offline"
                                 },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f)

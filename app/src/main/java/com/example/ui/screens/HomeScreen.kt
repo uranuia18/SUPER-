@@ -61,14 +61,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.R
+import com.example.data.ai.AiUsageSnapshot
 import com.example.data.model.AppLanguage
 import com.example.data.model.CefrLevel
 import com.example.data.model.ExploreSection
 import com.example.data.model.LessonSummary
 import com.example.data.model.ThemeMode
 import com.example.ui.GenerationState
+import com.example.ui.components.LanguageSelectorButton
 import com.example.ui.components.LessonSummaryCard
 import com.example.ui.components.OfflineNoticeBanner
+import com.example.ui.components.PersonalGeminiStatusPill
 import com.example.ui.components.SampleAiNoticeBanner
 import com.example.ui.components.UmlautKeyBar
 import com.example.ui.i18n.LocalAppStrings
@@ -98,10 +101,14 @@ fun HomeScreen(
     onOpenReview: () -> Unit,
     onOpenExplore: (ExploreSection) -> Unit = {},
     onCycleTheme: () -> Unit,
+    onSelectLanguage: (AppLanguage) -> Unit = {},
     onToggleLanguage: () -> Unit = {},
     todayActionsCount: Int = 0,
     dailyGoalTarget: Int = 5,
     onOpenProgress: () -> Unit = {},
+    personalKeyMasked: String? = null,
+    aiUsageSnapshot: AiUsageSnapshot = AiUsageSnapshot(),
+    onOpenAiKeySettings: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
@@ -177,27 +184,15 @@ fun HomeScreen(
                             }
                         }
                     }
-                    Surface(
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("language_toggle_button")
-                            .clip(CircleShape)
-                            .clickable(onClick = onToggleLanguage),
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                    ) {
-                        Box(
-                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = if (appLanguage == AppLanguage.ARABIC) "EN" else "ع",
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                    }
+                    LanguageSelectorButton(
+                        selectedLanguage = appLanguage,
+                        onSelectLanguage = { selected ->
+                            if (selected != appLanguage) {
+                                onSelectLanguage(selected)
+                            }
+                        },
+                        contentDescription = strings.switchLanguageDesc
+                    )
                     IconButton(
                         onClick = onCycleTheme,
                         modifier = Modifier.testTag("theme_toggle_button")
@@ -217,7 +212,6 @@ fun HomeScreen(
             val safeTarget = dailyGoalTarget.coerceAtLeast(1)
             val ratio = (todayActionsCount.toFloat() / safeTarget.toFloat()).coerceIn(0f, 1f)
             val hit = todayActionsCount >= safeTarget
-            val isAr = appLanguage == AppLanguage.ARABIC
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -244,9 +238,17 @@ fun HomeScreen(
                     ) {
                         Text(
                             text = if (hit) {
-                                if (isAr) "أنجزت هدف اليوم! أحسنت" else "Daily goal completed!"
+                                when (appLanguage) {
+                                    AppLanguage.ARABIC -> "أنجزت هدف اليوم! أحسنت"
+                                    AppLanguage.FRENCH -> "Objectif du jour atteint !"
+                                    AppLanguage.ENGLISH -> "Daily goal completed!"
+                                }
                             } else {
-                                if (isAr) "هدف الدراسة اليومي" else "Daily Study Goal"
+                                when (appLanguage) {
+                                    AppLanguage.ARABIC -> "هدف الدراسة اليومي"
+                                    AppLanguage.FRENCH -> "Objectif quotidien"
+                                    AppLanguage.ENGLISH -> "Daily Study Goal"
+                                }
                             },
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface
@@ -326,6 +328,16 @@ fun HomeScreen(
 
         if (isPlaceholderAiMode) {
             item { SampleAiNoticeBanner() }
+        }
+
+        // Personal Gemini Key status / quick setup pill
+        item {
+            PersonalGeminiStatusPill(
+                appLanguage = appLanguage,
+                maskedKey = personalKeyMasked,
+                usageSnapshot = aiUsageSnapshot,
+                onClick = onOpenAiKeySettings
+            )
         }
 
         // Due Review Prompt

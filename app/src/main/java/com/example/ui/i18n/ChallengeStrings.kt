@@ -4,6 +4,7 @@ import com.example.data.model.AppLanguage
 
 data class ChallengeStrings(
     val isArabic: Boolean,
+    val language: AppLanguage = if (isArabic) AppLanguage.ARABIC else AppLanguage.ENGLISH,
     val arenaTitle: String,
     val arenaSubtitle: String,
     val cardTitle: String,
@@ -200,5 +201,75 @@ val ArabicChallengeStrings = ChallengeStrings(
     challengeFriendsCta = "تحدّى صديقاً"
 )
 
-fun challengeStringsFor(language: AppLanguage): ChallengeStrings =
-    if (language == AppLanguage.ARABIC) ArabicChallengeStrings else EnglishChallengeStrings
+val FrenchChallengeStrings = ChallengeStrings(
+    isArabic = false,
+    language = AppLanguage.FRENCH,
+    arenaTitle = "Défi entre amis",
+    arenaSubtitle = "Créez un code de salon, invitez vos amis et affrontez-vous sur des quiz d'allemand.",
+    cardTitle = "Jouer entre amis",
+    cardDesc = "Codes de salon en direct, vitesse et classement",
+    cardBadge = "MULTI",
+    authTitle = "Connectez-vous pour défier vos amis",
+    authSubtitle = "Connectez-vous avec Google pour créer des salons à partager, jouer en direct et suivre vos victoires.",
+    signInBtn = "Se connecter avec Google",
+    signOutBtn = "Se déconnecter",
+    statsWins = "Victoires",
+    statsPlayed = "Parties",
+    statsPoints = "Points",
+    statsBestStreak = "Meilleure série",
+    editNameDesc = "Modifier le pseudo",
+    editNameTitle = "Votre pseudo de défi",
+    nicknameHint = "Pseudo (ex. : BerlinPro)",
+    saveBtn = "Enregistrer",
+    cancelBtn = "Annuler",
+    createChallengeBtn = "Créer un défi",
+    joinSectionTitle = "Rejoindre le salon d'un ami",
+    roomCodeHint = "Code à 6 caractères (ex. : AB4K9P)",
+    joinBtn = "Rejoindre",
+    myChallengesTitle = "Mes défis",
+    emptyRoomsTitle = "Aucun défi pour l'instant",
+    emptyRoomsDesc = "Créez un salon ci-dessus et partagez le code, ou saisissez le code d'un ami !",
+    createDialogTitle = "Nouveau défi entre amis",
+    challengeTitleHint = "Titre du défi (facultatif)",
+    pickModeLabel = "Mode de jeu",
+    pickRoundsLabel = "Questions",
+    createAndGetCode = "Créer et obtenir le code",
+    roomCodeLabel = "CODE D'INVITATION",
+    copyCodeBtn = "Copier",
+    codeCopiedToast = "Code du salon copié !",
+    shareInviteBtn = "Partager",
+    shareMessage = { title, code -> "Défie-moi au quiz d'allemand SUPER! (\"$title\") ! Rejoins avec le code : $code" },
+    statusWaiting = "EN ATTENTE",
+    statusActive = "EN DIRECT",
+    statusClosed = "FERMÉ",
+    playersCount = { if (it == 1) "1 joueur" else "$it joueurs" },
+    startMatchBtn = "Jouer ma manche",
+    viewScoreboardLabel = "Classement en direct",
+    alreadyCompletedHint = "Manche terminée ! Attendez vos amis ou partagez le code.",
+    closeRoomBtn = "Fermer le salon",
+    deleteRoomBtn = "Supprimer",
+    liveStandingsTitle = "Classement en direct",
+    hostBadge = "HÔTE",
+    youBadge = "VOUS",
+    doneBadge = "Terminé",
+    playingBadge = "En cours",
+    rematchBtn = "Revanche",
+    backToLobbyBtn = "Retour à l'arène",
+    questionOf = { cur, total -> "Question $cur sur $total" },
+    speedBonus = { "+$it bonus vitesse !" },
+    nextBtn = "Suivant",
+    finishBtn = "Terminer et enregistrer",
+    challengeDoneTitle = "Score enregistré !",
+    challengeDoneSubtitle = { score, correct -> "$score pts · $correct juste(s)" },
+    waitingForFriendsHint = "Partagez le code du salon pour que vos amis essaient de vous battre !",
+    winnerLabel = { "En tête : $it" },
+    roomClosedNotice = "Ce défi a été fermé par l'hôte.",
+    roomNotFoundNotice = "Ce salon de défi n'existe plus.",
+    challengeFriendsCta = "Défier un ami"
+)
+
+fun challengeStringsFor(language: AppLanguage): ChallengeStrings = when (language) {
+    AppLanguage.ENGLISH -> EnglishChallengeStrings
+    AppLanguage.FRENCH -> FrenchChallengeStrings
+    AppLanguage.ARABIC -> ArabicChallengeStrings
+}

@@ -229,7 +229,7 @@ fun ExploreArticleScreen(
                                 )
                             ) {
                                 Text(
-                                    text = if (isAr) chip.labelAr else chip.labelEn,
+                                    text = chip.labelFor(appLanguage),
                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                                     style = MaterialTheme.typography.labelLarge,
                                     color = if (isSelected) MaterialTheme.colorScheme.onPrimary
@@ -442,7 +442,7 @@ fun ExploreArticleScreen(
                         onReadWithAi = onReadWithAi,
                         onStopAiReading = onStopAiReading,
                         onPracticeSpeaking = onPracticeSpeaking,
-                        isAr = isAr,
+                        appLanguage = appLanguage,
                         savedGermanWords = savedGermanWords,
                         highlightedWord = when (wordLookupState) {
                             is WordLookupUiState.Loading -> wordLookupState.word
@@ -538,7 +538,7 @@ private fun ArticleReaderCard(
     onReadWithAi: (String, Boolean) -> Unit,
     onStopAiReading: () -> Unit,
     onPracticeSpeaking: (String) -> Unit,
-    isAr: Boolean = false,
+    appLanguage: AppLanguage = AppLanguage.ENGLISH,
     savedGermanWords: Set<String> = emptySet(),
     highlightedWord: String? = null,
     onWordTap: (String, String) -> Unit = { _, _ -> }
@@ -588,8 +588,11 @@ private fun ArticleReaderCard(
                 color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
             ) {
                 Text(
-                    text = if (isAr) "💡 اضغط على أي كلمة ألمانية لإظهار المعنى وحفظها"
-                    else "Tap any German word for instant meaning & save",
+                    text = when (appLanguage) {
+                        AppLanguage.ARABIC -> "💡 اضغط على أي كلمة ألمانية لإظهار المعنى وحفظها"
+                        AppLanguage.FRENCH -> "Touchez un mot allemand pour voir sa traduction et l'enregistrer"
+                        AppLanguage.ENGLISH -> "Tap any German word for instant meaning & save"
+                    },
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onPrimaryContainer

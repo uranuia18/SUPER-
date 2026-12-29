@@ -188,18 +188,26 @@ data class AppStrings(
         AppDestination.PROGRESS -> navProgress
     }
 
-    fun exerciseTypeName(type: ExerciseType): String = if (language == AppLanguage.ARABIC) {
-        when (type) {
+    fun exerciseTypeName(type: ExerciseType): String = when (language) {
+        AppLanguage.ARABIC -> when (type) {
             ExerciseType.MULTIPLE_CHOICE -> "اختيار من متعدد"
             ExerciseType.FILL_IN_BLANK -> "املأ الفراغ"
             ExerciseType.WORD_ORDER -> "ترتيب الكلمات"
             ExerciseType.TRANSLATION -> "ترجمة"
             ExerciseType.SHORT_WRITING -> "كتابة قصيرة"
         }
-    } else type.displayName
+        AppLanguage.FRENCH -> when (type) {
+            ExerciseType.MULTIPLE_CHOICE -> "Choix multiple"
+            ExerciseType.FILL_IN_BLANK -> "Texte à trous"
+            ExerciseType.WORD_ORDER -> "Ordre des mots"
+            ExerciseType.TRANSLATION -> "Traduction"
+            ExerciseType.SHORT_WRITING -> "Expression écrite"
+        }
+        AppLanguage.ENGLISH -> type.displayName
+    }
 
-    fun levelLabel(level: CefrLevel): String = if (language == AppLanguage.ARABIC) {
-        when (level) {
+    fun levelLabel(level: CefrLevel): String = when (language) {
+        AppLanguage.ARABIC -> when (level) {
             CefrLevel.A1 -> "مبتدئ"
             CefrLevel.A2 -> "أساسي"
             CefrLevel.B1 -> "متوسط"
@@ -207,10 +215,19 @@ data class AppStrings(
             CefrLevel.C1 -> "متقدم"
             CefrLevel.C2 -> "إتقان"
         }
-    } else level.label
+        AppLanguage.FRENCH -> when (level) {
+            CefrLevel.A1 -> "Débutant"
+            CefrLevel.A2 -> "Élémentaire"
+            CefrLevel.B1 -> "Intermédiaire"
+            CefrLevel.B2 -> "Avancé"
+            CefrLevel.C1 -> "Autonome"
+            CefrLevel.C2 -> "Maîtrise"
+        }
+        AppLanguage.ENGLISH -> level.label
+    }
 
-    fun levelDesc(level: CefrLevel): String = if (language == AppLanguage.ARABIC) {
-        when (level) {
+    fun levelDesc(level: CefrLevel): String = when (language) {
+        AppLanguage.ARABIC -> when (level) {
             CefrLevel.A1 -> "القواعد الأساسية والعبارات اليومية"
             CefrLevel.A2 -> "الماضي وتركيب الجملة"
             CefrLevel.B1 -> "الروابط والمبني للمجهول"
@@ -218,7 +235,16 @@ data class AppStrings(
             CefrLevel.C1 -> "ألماني مبسط + زر للعربية"
             CefrLevel.C2 -> "ألماني مبسط + زر للعربية"
         }
-    } else level.shortDesc
+        AppLanguage.FRENCH -> when (level) {
+            CefrLevel.A1 -> "Bases et phrases du quotidien"
+            CefrLevel.A2 -> "Passé et ordre des mots"
+            CefrLevel.B1 -> "Connecteurs et voix passive"
+            CefrLevel.B2 -> "Allemand simplifié + bouton FR"
+            CefrLevel.C1 -> "Allemand simplifié + bouton FR"
+            CefrLevel.C2 -> "Allemand simplifié + bouton FR"
+        }
+        AppLanguage.ENGLISH -> level.shortDesc
+    }
 }
 
 val EnglishStrings = AppStrings(
@@ -353,7 +379,7 @@ val EnglishStrings = AppStrings(
         "What are the tricky exceptions?",
         "More quick examples"
     ),
-    switchLanguageDesc = "Switch language to Arabic",
+    switchLanguageDesc = "Change language",
     speakTitle = "Pronunciation Practice",
     speakSubtitle = "Record German sentences and get AI feedback on accuracy & intonation.",
     modePracticeSentence = "Read Sentence",
@@ -524,7 +550,7 @@ val ArabicStrings = AppStrings(
         "ما هي الاستثناءات المهمة؟",
         "أمثلة سريعة إضافية"
     ),
-    switchLanguageDesc = "التبديل إلى الإنجليزية",
+    switchLanguageDesc = "تغيير اللغة",
     speakTitle = "تدرّب على النطق",
     speakSubtitle = "سجّل صوتك بالألمانية واحصل على تقييم الدقة والنبرة (Intonation) بالذكاء الاصطناعي.",
     modePracticeSentence = "قراءة جملة",
@@ -563,7 +589,181 @@ val ArabicStrings = AppStrings(
     stressTipLabel = "تشديد المقاطع"
 )
 
-fun stringsFor(language: AppLanguage): AppStrings =
-    if (language == AppLanguage.ARABIC) ArabicStrings else EnglishStrings
+val FrenchStrings = AppStrings(
+    language = AppLanguage.FRENCH,
+    navHome = "Accueil",
+    navLibrary = "Leçons",
+    navExplore = "Explorer",
+    navSpeak = "Parler",
+    navReview = "Réviser",
+    navProgress = "Progrès",
+    offlineNotice = "Vous êtes hors ligne. Toutes les leçons enregistrées, l'audio et les révisions restent disponibles.",
+    sampleAiNotice = "Réponses d'exemple utilisées. Connectez Firebase pour activer Gemini en direct.",
+    sampleAiNoticeCompact = "Réponse d'exemple — Firebase AI Logic est requis pour Gemini.",
+    back = "Retour",
+    cancel = "Annuler",
+    delete = "Supprimer",
+    start = "Démarrer",
+    clear = "Effacer",
+    viewAll = "Tout voir",
+    geminiTag = "Gemini",
+    sampleTag = "Exemple",
+    exercisesSavedOffline = { "$it exercices · Hors ligne" },
+    homeTagline = "Votre compagnon personnel d'allemand A1–C2",
+    heroEyebrow = "APRÈS LE COURS",
+    heroTitle = "Transformez votre sujet du jour en leçon complète.",
+    yourCefrLevel = "Votre niveau CECRL",
+    whatStudiedToday = "Qu'avez-vous étudié aujourd'hui ?",
+    topicPlaceholder = "ex. : Prépositions Dativ, Perfekt avec sein…",
+    pasteNotesToggle = "Coller vos notes de cours (facultatif)",
+    notesPlaceholder = "Collez le vocabulaire, la grammaire ou les phrases du cours…",
+    quickGermanLetters = "Lettres allemandes rapides",
+    buildLesson = { "Créer une leçon $it" },
+    recentLessons = "Leçons récentes",
+    noLessonsYetHome = "Aucune leçon pour l'instant. Choisissez votre niveau ci-dessus et appuyez sur Créer une leçon.",
+    reviewsDueTitle = { "$it erreur${if (it == 1) "" else "s"} à réviser" },
+    reviewsDueSubtitle = "Consolidez vos points faibles avec la répétition espacée",
+    topicEmptyError = "Veuillez indiquer ce que vous avez étudié (ex. : prépositions Dativ).",
+    connectingToGemini = "Connexion à Gemini…",
+    myLessonsTitle = "Mes leçons",
+    myLessonsSubtitle = { "$it enregistrée${if (it == 1) "" else "s"} localement · Hors ligne" },
+    searchPlaceholder = "Rechercher un sujet ou un titre…",
+    filterAll = "Tout",
+    emptyLibraryTitle = "Votre bibliothèque est vide",
+    emptyLibrarySubtitle = "Créez votre première leçon depuis l'onglet Accueil. Elle sera enregistrée hors ligne ici.",
+    noMatchesTitle = "Aucune leçon trouvée",
+    noMatchesSubtitle = "Essayez d'effacer la recherche ou de choisir un autre niveau.",
+    deleteLessonTitle = "Supprimer la leçon ?",
+    deleteLessonMessage = { "Supprimer \"$it\" et son historique de révision de cet appareil ?" },
+    lessonsCount = { "$it leçon${if (it == 1) "" else "s"}" },
+    reviewTitle = "Révision espacée",
+    reviewSubtitle = "Vos erreurs reviennent juste avant que vous ne les oubliiez.",
+    dueNow = "À réviser",
+    mastered = "Maîtrisé",
+    tracked = "Suivies",
+    noMistakesYetTitle = "Aucune erreur à réviser",
+    noMistakesYetSubtitle = "Faites des exercices dans une leçon. Toute erreur apparaîtra automatiquement ici.",
+    caughtUpTitle = "Tout est à jour aujourd'hui !",
+    caughtUpSubtitle = "Bravo ! Vos prochaines cartes sont planifiées pour plus tard.",
+    missedCount = { "Manquée ${it}×" },
+    previousAnswer = { "Réponse précédente : \"$it\"" },
+    checkAnswer = "Vérifier",
+    niceRecall = "Bon rappel !",
+    practiceAgainSoon = "À revoir bientôt",
+    scheduleNextReview = "C'était facile ? Planifier la suite :",
+    rateAgain = "Encore",
+    rateGood = "Bien",
+    rateEasy = "Facile",
+    trackedQueue = { "File de révision ($it)" },
+    statusMastered = "Maîtrisé",
+    statusDue = "À revoir",
+    statusInDays = { "Dans ${it}j" },
+    progressTitle = "Progrès",
+    progressSubtitle = "Leçons, scores, série et points à renforcer.",
+    dailyStreak = "SÉRIE QUOTIDIENNE",
+    streakDays = { "$it jour${if (it == 1) "" else "s"}" },
+    streakKeepGoing = "Continuez ! Faites un exercice chaque jour.",
+    streakStartToday = "Commencez votre série avec une leçon aujourd'hui.",
+    metricLessons = "Leçons",
+    metricScored = { "$it notée${if (it == 1) "" else "s"}" },
+    metricAvgScore = "Score moy.",
+    metricAllLevels = "Tous niveaux",
+    metricMastered = "Maîtrisé",
+    metricDue = { "$it à revoir" },
+    last7DaysActivity = "Activité des 7 derniers jours",
+    masteryByLevel = "Maîtrise par niveau CECRL",
+    weakTopicsTitle = "Points faibles à revoir",
+    openReview = "Ouvrir Révision",
+    noWeakTopics = "Aucun point faible détecté. Répondez aux exercices pour identifier vos axes de progrès.",
+    mistakesRecorded = { "$it erreur${if (it == 1) "" else "s"} enregistrée${if (it == 1) "" else "s"}" },
+    openLabel = "Ouvrir",
+    tabRules = "Règles",
+    tabExamples = "Exemples",
+    tabMistakes = "Erreurs",
+    tabVocabulary = "Vocabulaire",
+    tabExercises = "Exercices",
+    tabChat = "Discussion",
+    bestScore = { "Meilleur $it%" },
+    actionSimplify = "Expliquer simplement",
+    actionSimplifying = "Simplification…",
+    actionMoreExamples = "Plus d'exemples",
+    actionMoreExercises = "Plus d'exercices",
+    actionAdding = "Ajout…",
+    showNativeLanguage = "Voir en français",
+    showGerman = "Auf Deutsch",
+    overviewHeader = "APERÇU",
+    overviewHeaderDe = "KURZÜBERSICHT",
+    exceptions = "Exceptions",
+    memoryTips = "Astuces mémo",
+    tapToHearSentence = "Touchez une phrase pour l'écouter en allemand.",
+    tapToHearWord = "· Touchez un mot pour l'écouter",
+    pluralLabel = "Pluriel",
+    progressAnswered = { done, total -> "Progression : $done / $total" },
+    correctAutoSaved = { "$it juste(s) · Erreurs ajoutées à Réviser" },
+    validated = "Validé",
+    tapWordsHint = "Touchez les mots dans l'ordre…",
+    checkSentence = "Vérifier la phrase",
+    fillBlankPlaceholder = "Saisissez le mot manquant…",
+    translationPlaceholder = "Écrivez votre traduction allemande…",
+    shortWritingPlaceholder = "Écrivez votre phrase en allemand…",
+    evaluating = "Évaluation…",
+    feedbackCorrect = "Correct !",
+    feedbackNeedsWork = "À revoir",
+    answerLabel = "Réponse",
+    hintLabel = "Indice",
+    chatEmptyTitle = { "Posez une question sur \"$it\"" },
+    chatEmptySubtitle = "Demandez des précisions sur la grammaire, l'ordre des mots, les exceptions ou des exemples.",
+    chatPlaceholder = "Poser une question…",
+    chatThinking = "Réflexion…",
+    chatQuickPrompts = listOf(
+        "Donne-moi une astuce mémo",
+        "Compare avec le français",
+        "Quelles sont les exceptions clés ?",
+        "Plus d'exemples rapides"
+    ),
+    switchLanguageDesc = "Changer de langue",
+    speakTitle = "Entraînement à la prononciation",
+    speakSubtitle = "Enregistrez vos phrases allemandes et obtenez un retour IA sur la précision et l'intonation.",
+    modePracticeSentence = "Lire une phrase",
+    modeFreeSpeaking = "Expression libre",
+    sentenceReaderTitle = "Lecteur de phrases IA",
+    targetSentencePlaceholder = "Écrivez ou collez une phrase allemande à faire lire par l'IA…",
+    aiReadButton = "Lecture IA",
+    aiReadSlowButton = "IA lent",
+    aiStopButton = "Stop",
+    aiGeneratingVoice = "Lecture IA…",
+    aiVoiceLabel = "Voix",
+    nextSentence = "Suivant",
+    prevSentence = "Préc.",
+    deviceVoiceFallback = "Voix appareil",
+    speakingDetectorTitle = "Détecteur de prononciation",
+    freeSpeakingHint = "Parlez librement en allemand. L'IA transcrit et repère les erreurs de grammaire ou d'accent.",
+    practiceSpeakingHint = "Lisez la phrase allemande ci-dessus à voix haute pour analyser chaque mot.",
+    tapToRecord = "Appuyer pour parler",
+    recordingListening = "Écoute…",
+    stopAndCheck = "Arrêter et vérifier",
+    analyzingSpeech = "Analyse en cours…",
+    micPermissionRequired = "Le microphone permet à SUPER! d'écouter votre prononciation allemande.",
+    grantMicPermission = "Autoriser le micro",
+    micPermissionDeniedHint = "L'accès au micro est désactivé. Autorisez-le dans les paramètres de l'application.",
+    accuracyLabel = "Précision",
+    whatWeHeard = "Ce que nous avons entendu",
+    targetOrCorrected = "Allemand attendu / corrigé",
+    mistakesDetectedTitle = { if (it == 0) "Aucune erreur détectée" else "$it erreur${if (it == 1) "" else "s"} détectée${if (it == 1) "" else "s"}" },
+    noMistakesSpoken = "Excellente prononciation ! Essayez une autre phrase pour continuer.",
+    heardLabel = "Entendu",
+    expectedLabel = "Attendu",
+    tryAgainSpeak = "Réenregistrer",
+    practiceSpeakingDesc = "S'entraîner à prononcer cette phrase",
+    intonationLabel = "Intonation",
+    intonationFeedbackTitle = "Intonation et mélodie",
+    stressTipLabel = "Accentuation"
+)
+
+fun stringsFor(language: AppLanguage): AppStrings = when (language) {
+    AppLanguage.ENGLISH -> EnglishStrings
+    AppLanguage.FRENCH -> FrenchStrings
+    AppLanguage.ARABIC -> ArabicStrings
+}
 
 val LocalAppStrings = staticCompositionLocalOf { EnglishStrings }

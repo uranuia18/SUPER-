@@ -322,7 +322,7 @@ private fun FriendsChallengeContent(
             onDismiss = { showEditNameDialog = false },
             onSave = { name ->
                 showEditNameDialog = false
-                vm.updateNickname(name, strings.isArabic)
+                vm.updateNickname(name, strings.language)
             }
         )
     }
@@ -439,7 +439,7 @@ private fun FriendsChallengeContent(
                                     strings = strings,
                                     onSpeakGerman = onSpeakGerman,
                                     onSubmitProgress = { s, c, a, st, best, done ->
-                                        vm.submitAnswerProgress(room, s, c, a, st, best, done, strings.isArabic)
+                                        vm.submitAnswerProgress(room, s, c, a, st, best, done, strings.language)
                                     },
                                     onFinishToLobby = { vm.stopPlayingInRoom() }
                                 )
@@ -460,8 +460,8 @@ private fun FriendsChallengeContent(
                                             questionCount = room.questions.size
                                         )
                                     },
-                                    onCloseRoom = { vm.closeRoom(room.id, strings.isArabic) },
-                                    onDeleteRoom = { vm.deleteRoom(room.id, strings.isArabic) },
+                                    onCloseRoom = { vm.closeRoom(room.id, strings.language) },
+                                    onDeleteRoom = { vm.deleteRoom(room.id, strings.language) },
                                     onCopied = { msg -> localToast = msg },
                                     onBackToArena = { vm.leaveRoomView() }
                                 )
@@ -554,7 +554,7 @@ private fun FriendsChallengeContent(
                                 }
                                 Button(
                                     onClick = {
-                                        vm.joinChallenge(joinCodeInput, strings.isArabic)
+                                        vm.joinChallenge(joinCodeInput, strings.language)
                                         joinCodeInput = ""
                                     },
                                     enabled = joinCodeInput.length == 6 && !actionLoading,
@@ -818,7 +818,7 @@ private fun RoomSummaryCard(
                     }
                 }
                 Text(
-                    text = "${if (strings.isArabic) room.parsedMode.titleAr else room.parsedMode.titleEn} · ${strings.playersCount(room.playerUids.size)} · ${room.id}",
+                    text = "${room.parsedMode.titleFor(strings.language)} · ${strings.playersCount(room.playerUids.size)} · ${room.id}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

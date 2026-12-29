@@ -78,7 +78,7 @@ service cloud.firestore {
         data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
         data.mode in ['ARTICLE_RUSH', 'MEANING_MATCH', 'TRIVIA_GAP', 'MIXED_BLITZ'] &&
         data.level in ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] &&
-        data.languageCode in ['en', 'ar'] &&
+        data.languageCode in ['en', 'fr', 'ar'] &&
         data.status in ['WAITING', 'ACTIVE', 'CLOSED'] &&
         data.questionCount is int && data.questionCount >= 3 && data.questionCount <= 12 &&
         data.questions is list && data.questions.size() == data.questionCount &&

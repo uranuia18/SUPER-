@@ -165,7 +165,11 @@ fun OriginalNewsScreen(
                             color = Color(0xFFFFCE00)
                         ) {
                             Text(
-                                text = if (isAr) "أصلي" else "ORIGINAL",
+                                text = when (appLanguage) {
+                                    AppLanguage.ARABIC -> "أصلي"
+                                    AppLanguage.FRENCH -> "ORIGINAL"
+                                    AppLanguage.ENGLISH -> "ORIGINAL"
+                                },
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 color = Color(0xFF141413)
@@ -246,8 +250,11 @@ fun OriginalNewsScreen(
                                 color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
                             ) {
                                 Text(
-                                    text = if (isAr) "💡 اضغط على أي كلمة ألمانية لإظهار المعنى وحفظها"
-                                    else "Tap any German word for instant meaning & save",
+                                    text = when (appLanguage) {
+                                        AppLanguage.ARABIC -> "💡 اضغط على أي كلمة ألمانية لإظهار المعنى وحفظها"
+                                        AppLanguage.FRENCH -> "Touchez un mot allemand pour voir sa traduction et l'enregistrer"
+                                        AppLanguage.ENGLISH -> "Tap any German word for instant meaning & save"
+                                    },
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -343,8 +350,11 @@ fun OriginalNewsScreen(
                                     Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(8.dp))
                                     Text(
-                                        if (isAr) "اقرأ المقال الكامل على ${openItem.sourceName}"
-                                        else "Read full article on ${openItem.sourceName}"
+                                        when (appLanguage) {
+                                            AppLanguage.ARABIC -> "اقرأ المقال الكامل على ${openItem.sourceName}"
+                                            AppLanguage.FRENCH -> "Lire l'article complet sur ${openItem.sourceName}"
+                                            AppLanguage.ENGLISH -> "Read full article on ${openItem.sourceName}"
+                                        }
                                     )
                                 }
                             }
@@ -363,8 +373,11 @@ fun OriginalNewsScreen(
                                         Icon(Icons.Outlined.Translate, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Spacer(Modifier.width(8.dp))
                                         Text(
-                                            if (isAr) "ترجمة اختيارية إلى العربية"
-                                            else "Optional translation to English"
+                                            when (appLanguage) {
+                                                AppLanguage.ARABIC -> "ترجمة اختيارية إلى العربية"
+                                                AppLanguage.FRENCH -> "Traduction facultative en français"
+                                                AppLanguage.ENGLISH -> "Optional translation to English"
+                                            }
                                         )
                                     }
                                 }
@@ -377,7 +390,11 @@ fun OriginalNewsScreen(
                                         CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                                         Spacer(Modifier.width(8.dp))
                                         Text(
-                                            if (isAr) "جاري الترجمة…" else "Translating…",
+                                            when (appLanguage) {
+                                                AppLanguage.ARABIC -> "جاري الترجمة…"
+                                                AppLanguage.FRENCH -> "Traduction…"
+                                                AppLanguage.ENGLISH -> "Translating…"
+                                            },
                                             style = MaterialTheme.typography.bodySmall
                                         )
                                     }
@@ -455,7 +472,7 @@ fun OriginalNewsScreen(
                                 border = BorderStroke(1.dp, if (isSelected) Color.Transparent else MaterialTheme.colorScheme.outline)
                             ) {
                                 Text(
-                                    text = if (isAr) chip.labelAr else chip.labelEn,
+                                    text = chip.labelFor(appLanguage),
                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                                     style = MaterialTheme.typography.labelLarge,
                                     color = if (isSelected) MaterialTheme.colorScheme.onPrimary
@@ -481,7 +498,11 @@ fun OriginalNewsScreen(
                             ) {
                                 CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                                 Text(
-                                    text = if (isAr) "جاري تحميل الأخبار الألمانية الأصلية…" else "Loading original German news…",
+                                    text = when (appLanguage) {
+                                        AppLanguage.ARABIC -> "جاري تحميل الأخبار الألمانية الأصلية…"
+                                        AppLanguage.FRENCH -> "Chargement des actualités allemandes originales…"
+                                        AppLanguage.ENGLISH -> "Loading original German news…"
+                                    },
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

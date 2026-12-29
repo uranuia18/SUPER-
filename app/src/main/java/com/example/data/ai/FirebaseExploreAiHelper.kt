@@ -38,7 +38,7 @@ internal class FirebaseExploreAiHelper(
             "german" to Schema.string(),
             "article" to Schema.string(nullable = true),
             "plural" to Schema.string(nullable = true),
-            "english" to Schema.string(description = "Meaning in the learner's UI language (English or Arabic)"),
+            "english" to Schema.string(description = "Meaning in the learner's UI language (English, French, or Arabic)"),
             "partOfSpeech" to Schema.string(),
             "exampleSentence" to Schema.string()
         ),
@@ -94,31 +94,31 @@ internal class FirebaseExploreAiHelper(
     )
 
     private val primaryArticleModel by lazy {
-        createJsonModel(GeminiModelConfig.PRIMARY_MODEL, GeminiModelConfig.PRIMARY_THINKING_LEVEL, readingArticleSchema, 4096)
+        createJsonModel(GeminiModelConfig.PRIMARY_MODEL, GeminiModelConfig.PRIMARY_THINKING_LEVEL, readingArticleSchema, 8192)
     }
     private val fallbackArticleModel by lazy {
-        createJsonModel(GeminiModelConfig.FALLBACK_MODEL, GeminiModelConfig.FALLBACK_THINKING_LEVEL, readingArticleSchema, 4096)
+        createJsonModel(GeminiModelConfig.FALLBACK_MODEL, GeminiModelConfig.FALLBACK_THINKING_LEVEL, readingArticleSchema, 8192)
     }
 
     private val primaryQuizModel by lazy {
-        createJsonModel(GeminiModelConfig.PRIMARY_MODEL, GeminiModelConfig.PRIMARY_THINKING_LEVEL, quizGameSchema, 3072)
+        createJsonModel(GeminiModelConfig.PRIMARY_MODEL, GeminiModelConfig.PRIMARY_THINKING_LEVEL, quizGameSchema, 4096)
     }
     private val fallbackQuizModel by lazy {
-        createJsonModel(GeminiModelConfig.FALLBACK_MODEL, GeminiModelConfig.FALLBACK_THINKING_LEVEL, quizGameSchema, 3072)
+        createJsonModel(GeminiModelConfig.FALLBACK_MODEL, GeminiModelConfig.FALLBACK_THINKING_LEVEL, quizGameSchema, 4096)
     }
 
     private val primaryTopicModel by lazy {
-        createJsonModel(GeminiModelConfig.PRIMARY_MODEL, GeminiModelConfig.PRIMARY_THINKING_LEVEL, topicDeckSchema, 3072)
+        createJsonModel(GeminiModelConfig.PRIMARY_MODEL, GeminiModelConfig.PRIMARY_THINKING_LEVEL, topicDeckSchema, 4096)
     }
     private val fallbackTopicModel by lazy {
-        createJsonModel(GeminiModelConfig.FALLBACK_MODEL, GeminiModelConfig.FALLBACK_THINKING_LEVEL, topicDeckSchema, 3072)
+        createJsonModel(GeminiModelConfig.FALLBACK_MODEL, GeminiModelConfig.FALLBACK_THINKING_LEVEL, topicDeckSchema, 4096)
     }
 
     private val primaryTranslateModel by lazy {
         aiBackend.generativeModel(
             modelName = GeminiModelConfig.PRIMARY_MODEL,
             generationConfig = generationConfig {
-                maxOutputTokens = 1024
+                maxOutputTokens = 4096
                 thinkingConfig = thinkingConfig { thinkingLevel = GeminiModelConfig.PRIMARY_THINKING_LEVEL }
             }
         )
@@ -127,7 +127,7 @@ internal class FirebaseExploreAiHelper(
         aiBackend.generativeModel(
             modelName = GeminiModelConfig.FALLBACK_MODEL,
             generationConfig = generationConfig {
-                maxOutputTokens = 1024
+                maxOutputTokens = 4096
                 thinkingConfig = thinkingConfig { thinkingLevel = GeminiModelConfig.FALLBACK_THINKING_LEVEL }
             }
         )
@@ -150,17 +150,23 @@ internal class FirebaseExploreAiHelper(
     )
 
     private val primaryLookupModel by lazy {
-        createJsonModel(GeminiModelConfig.PRIMARY_MODEL, GeminiModelConfig.PRIMARY_THINKING_LEVEL, vocabSchema, 512)
+        createJsonModel(GeminiModelConfig.PRIMARY_MODEL, GeminiModelConfig.PRIMARY_THINKING_LEVEL, vocabSchema, 1024)
     }
     private val fallbackLookupModel by lazy {
-        createJsonModel(GeminiModelConfig.FALLBACK_MODEL, GeminiModelConfig.FALLBACK_THINKING_LEVEL, vocabSchema, 512)
+        createJsonModel(GeminiModelConfig.FALLBACK_MODEL, GeminiModelConfig.FALLBACK_THINKING_LEVEL, vocabSchema, 1024)
+    }
+
+    private fun uiLanguageName(appLanguage: AppLanguage): String = when (appLanguage) {
+        AppLanguage.ARABIC -> "Arabic"
+        AppLanguage.FRENCH -> "French"
+        AppLanguage.ENGLISH -> "English"
     }
 
     suspend fun translateOriginalText(
         germanText: String,
         appLanguage: AppLanguage
     ): String {
-        val uiLangName = if (appLanguage == AppLanguage.ARABIC) "Arabic" else "English"
+        val uiLangName = uiLanguageName(appLanguage)
         val prompt = "Translate the following original German news text faithfully into natural $uiLangName. Return ONLY the translation:\n\n$germanText"
         val translated = runStreamWithFallback(primaryTranslateModel, fallbackTranslateModel, prompt).trim()
         if (translated.isBlank()) throw IllegalStateException("Empty translation returned.")
@@ -172,18 +178,9 @@ internal class FirebaseExploreAiHelper(
         contextSentence: String,
         appLanguage: AppLanguage
     ): VocabItem {
-        val uiLangName = if (appLanguage == AppLanguage.ARABIC) "Arabic" else "English"
-        val prompt = """
-            Look up the German word "$word" appearing in this context:
-            "$contextSentence"
-            Return JSON matching the schema:
-            - "german": clean dictionary base form (singular capitalized noun, infinitive verb, or base adjective; NO article inside "german").
-            - "article": "der", "die", or "das" if noun, otherwise null.
-            - "plural": "die ..." if countable noun, otherwise null.
-            - "english": accurate, concise meaning in $uiLangName fitting the context.
-            - "partOfSpeech": short label (noun, verb, adj, adv, etc.) in $uiLangName.
-            - "exampleSentence": 1 short, clear German example sentence using this word.
-        """.trimIndent()
+        val uiLangName = uiLanguageName(appLanguage)
+        val compactCtx = contextSentence.trim().take(140)
+        val prompt = "Word: \"$word\" | Context: \"$compactCtx\". Return dictionary lemma (no article in german), article (der/die/das or null), plural (or null), concise $uiLangName meaning in english, short partOfSpeech in $uiLangName, and 1 short German exampleSentence."
         val raw = runStreamWithFallback(primaryLookupModel, fallbackLookupModel, prompt)
         val obj = JSONObject(raw)
         val german = obj.optString("german").trim().ifBlank { word.trim() }
@@ -205,7 +202,7 @@ internal class FirebaseExploreAiHelper(
         customTopic: String,
         appLanguage: AppLanguage
     ): ReadingArticle {
-        val uiLangName = if (appLanguage == AppLanguage.ARABIC) "Arabic" else "English"
+        val uiLangName = uiLanguageName(appLanguage)
         val targetLength = when (level) {
             CefrLevel.A1 -> "80–110 words in short simple sentences"
             CefrLevel.A2 -> "110–140 words with everyday past/present tenses"
@@ -260,7 +257,7 @@ internal class FirebaseExploreAiHelper(
         level: CefrLevel,
         appLanguage: AppLanguage
     ): List<QuizGameQuestion> {
-        val uiLangName = if (appLanguage == AppLanguage.ARABIC) "Arabic" else "English"
+        val uiLangName = uiLanguageName(appLanguage)
         val prompt = when (mode) {
             QuizGameMode.ARTICLE_RUSH -> """
                 Create exactly 8 German Article Rush quiz questions for CEFR ${level.code}.
@@ -335,7 +332,7 @@ internal class FirebaseExploreAiHelper(
         level: CefrLevel,
         appLanguage: AppLanguage
     ): TopicVocabDeck {
-        val uiLangName = if (appLanguage == AppLanguage.ARABIC) "Arabic" else "English"
+        val uiLangName = uiLanguageName(appLanguage)
         val prompt = """
             Generate a practical German vocabulary deck for the topic: "$topic" (CEFR ${level.code}).
             Requirements:
